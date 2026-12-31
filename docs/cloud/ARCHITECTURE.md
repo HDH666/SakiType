@@ -67,3 +67,43 @@ HC-02 沿用 Voice Buddy 的文件格式。应用在自己的 Application Suppor
 ## D11　HC-14 依赖精简
 
 按 Blood 版本固定编译器与 pkg 快照，只同步工作区需要的模块。评估使用 AudioToolbox 系统 Opus 编码器，保持 Blood 负责分帧与会话。系统不支持指定格式时返回失败，不发送其他编码的音频。保留 URLSession 和 CommonCrypto，密钥协商需与既有协议兼容。依赖变更独立提交，可逐项回退。
+
+<a id="d12"></a>
+## D12　HC-15 跨平台架构方案（暂缓，未实施）
+
+**范围**　保留 Blood 0.0.29。当前和首轮实施均只支持 macOS。后续有明确的移植需求或维护收益时再评估启动，不作为日常修复的前置条件。
+
+### 现状与目标
+
+本地构建 16 已用 Blood 实现云端协议、音频重采样、快捷键状态机和浮窗动画。平台调用集中在 [Desktop 与 CloudIO](../../libs/hex_host/cloud.blood)，但 [desktop.m](../../libs/hex_host/mac/desktop.m) 仍同时处理 AppKit 界面、偏好、历史、提示和文字交付。移植成本主要在这些职责的耦合。
+
+参考 Blood Hex 基线 69d0e77 的[宿主接口](https://github.com/anomalyco/hex/blob/69d0e77/libs/hex_host/host.blood)、[平台链接](https://github.com/anomalyco/hex/blob/69d0e77/libs/hex_host/package.blood)和[设置视图](https://github.com/anomalyco/hex/blob/69d0e77/src/settings/view.blood)。沿用职责划分，按云听写需求选择接口。以下名称和目录是拟议设计。
+
+| 位置 | 职责 |
+| --- | --- |
+| `libs/hex/core`、`libs/hex_dsp`、`libs/voice` | 纯 Blood 状态转换、音频处理和识别协议。核心不依赖界面、系统 API 或真实网络 |
+| `src/live`、`src/hotkey`、`src/paste` | 听写编排、按键规则、粘贴与剪贴板恢复策略 |
+| `src/settings`、`src/history`、`src/hud` | Blood UI 设置、历史及现有两种浮窗。保留中文、列表按需加载与关窗释放 |
+| `src/storage`、`src/host` | 偏好与历史的数据规则、桌面系统调用封装。界面不直接引用平台实现，`src` 不申请网络权限 |
+| `libs/hex_host`、`cmd/hex` | 前者声明宿主接口，使用 Ffi.links 按目标选择原生文件。后者负责启动与真实网络装配 |
+
+### 平台接口与依赖
+
+| 拟议接口 | macOS 实现 |
+| --- | --- |
+| AudioHost、HotkeyHost | CoreAudio 采集、设备事件与系统快捷键监听 |
+| PasteHost、StatusHost | 剪贴板、前台目标、模拟粘贴、权限及菜单栏 |
+| StorageHost | 现有偏好和历史存储、私有目录下的云端配置 JSON |
+| NetworkHost、CryptoHost、CodecHost | URLSession 的 WSS 与 TLS、CommonCrypto 的 AES、libcrypto 的密钥协商、AudioToolbox 的 Opus 编码 |
+
+表格最后一行的三个云端专用接口是 Hex Cloud 的扩展。macOS 继续使用系统 Opus，额外原生库仅保留 libcrypto。其他平台的编码和网络实现留到适配时选型。跨平台共用的是音频帧格式、协议及错误语义，暂不要求各平台使用同一套库。
+
+### 可独立交付的步骤
+
+1. **拆分宿主接口。** 先保持 AppKit 界面和原生实现，按调用方逐步拆分 Desktop、CloudIO。用模拟宿主验证按键、取消、超时和迟到回复。完成后可在此停下。
+2. **迁移业务规则。** 将设置默认值、历史增删、输出格式和粘贴恢复策略逐项移到 Blood。分别验证焦点变化、剪贴板备份失败和重复交付。
+3. **按页迁移界面。** 设置、历史逐页改用 Blood UI。保留系统授权、菜单栏和文件选择器。逐页核对简繁中文、键盘操作、历史搜索与两种浮窗。
+4. **统一存储访问。** 先适配原数据格式，不强制迁移。确需改格式时，新数据回读一致后再切换，失败继续读取旧数据。不引入 SQLite、钥匙串或 XPC。
+5. **验收后清理。** 每步独立提交，旧实现的删除单独审查。保留上一可用签名包，出现回归时按步骤回退。以构建 16 的 74 项离线测试为起点，补充模拟宿主测试，另行验证 macOS 授权、真实听写及上屏。比较同机编译耗时、包体积、待机内存和听写 CPU。
+
+仅通过 macOS 测试不能证明其他平台可用。真实音频测试须由用户主动启用。
