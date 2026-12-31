@@ -1,12 +1,12 @@
 # Hex Cloud
 
-面向 Apple silicon Mac 的中文云听写工具。基于 Hex 的 Blood 分支，使用云端语音识别。没有本地模型或离线识别。识别服务协议和听写会话使用 Blood 实现。开发预览版已完成离线构建，真实服务仍待实测。
+面向 Apple silicon Mac 的中文云听写工具。基于 Hex 的 Blood 分支，使用云端语音识别。没有本地模型或离线识别。识别服务协议和听写会话使用 Blood 实现。
 
 ## 下载安装
 
-[下载 Hex Cloud 0.1.1 预览版（DMG）](https://github.com/HDH666/Hex-Cloud/releases/download/v0.1.1/Hex-Cloud-0.1.1-arm64.dmg) · [发布说明和 SHA-256 校验文件](https://github.com/HDH666/Hex-Cloud/releases/tag/v0.1.1)
+[下载 Hex Cloud 0.1.2（DMG）](https://github.com/HDH666/Hex-Cloud/releases/download/v0.1.2/Hex-Cloud-0.1.2-arm64.dmg) · [发布说明和 SHA-256 校验文件](https://github.com/HDH666/Hex-Cloud/releases/tag/v0.1.2)
 
-0.1.1（构建 13）仅优化性能。关闭设置后会释放历史列表控件，听写时减少浮窗的重复绘制。字幕修订和状态切换仍会立即触发绘制。快捷键、识别流程和配置格式保持不变。详见[离线性能对照](docs/cloud/QA.md)。
+在「设置 → 输出」中关闭「流式字幕」，就能切换到随声音变化的像素点阵。默认开启字幕，两种模式都在松开快捷键后输入最终文字。
 
 需要 Apple 芯片 Mac 和 macOS 15 或更高版本。升级前先从菜单栏退出旧版。打开 DMG，将 Hex Cloud 拖入 Applications，再从“应用程序”启动。安装包已包含运行所需的库，无需安装开发工具。
 
