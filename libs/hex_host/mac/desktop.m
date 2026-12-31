@@ -22,7 +22,8 @@ static NSStatusItem *item;
 static NSWindow *window;
 static NSTextField *notice;
 static NSMenuItem *retryItem, *discardItem;
-static NSString *caption;
+static NSData *caption;
+static BOOL captionChanged;
 static int64_t target;
 static int hudMode;
 static uint16_t hudGeneration;
@@ -33,7 +34,8 @@ static uint64_t action;
 static NSInteger page;
 static NSArray<NSDictionary *> *history;
 static NSStackView *body;
-static NSStackView *entries;
+static NSTableView *entries;
+static NSArray<NSNumber *> *matches;
 static NSSearchField *search;
 static NSString *lastResult, *failedDraft;
 static BOOL polishing;
@@ -45,8 +47,14 @@ static void recovery(BOOL enabled) {
     canRetry = enabled;
     retryItem.hidden = discardItem.hidden = !enabled;
 }
+// Trim on a composed character boundary and encode once per service update.
+static void setCaption(NSString *s) {
+    if (s.length>256) s=[s substringFromIndex:[s rangeOfComposedCharacterSequenceAtIndex:s.length-256].location];
+    caption=[s dataUsingEncoding:NSUTF8StringEncoding];
+    captionChanged=YES;
+}
 static void showToast(NSString *s) {
-    caption = s;
+    setCaption(s);
     hudMode = 3;
     hideTime = NSProcessInfo.processInfo.systemUptime + 3;
     banner(s);
@@ -75,7 +83,7 @@ static void addRow(NSString *title, NSView *control) {
     [body addArrangedSubview:row];
 }
 
-@interface CloudController : NSObject <NSSearchFieldDelegate>
+@interface CloudController : NSObject <NSSearchFieldDelegate, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate>
 - (void)refresh;
 - (void)show:(id)sender;
 - (void)menu;
@@ -245,30 +253,68 @@ static CloudController *controller;
     [self list];
 }
 - (void)list {
-    for (NSView *row in entries.arrangedSubviews.copy) [row removeFromSuperview];
+    if (!entries) return;
+    NSString *query=search.stringValue;
+    NSMutableArray<NSNumber *> *rows=[NSMutableArray array];
     [history enumerateObjectsUsingBlock:^(NSDictionary *entry, NSUInteger i, BOOL *stop) {
         (void)stop;
-        NSString *s=entry[@"text"];
-        if (search.stringValue.length && ![s localizedCaseInsensitiveContainsString:search.stringValue]) return;
-        NSStackView *row=stack(NO,6);
-        NSTextField *t=label(s,13,YES);
-        t.lineBreakMode=NSLineBreakByTruncatingTail;
-        t.toolTip=s;
-        [t.widthAnchor constraintEqualToConstant:265].active=YES;
-        [row addArrangedSubview:t];
-        NSButton *copy=[self button:tr(@"复制",@"Copy") selector:@selector(copyText:)];
-        copy.toolTip=s;
-        [row addArrangedSubview:copy];
-        NSButton *del=[self button:tr(@"删除",@"Delete") selector:@selector(remove:)];
-        del.tag=i;
-        [row addArrangedSubview:del];
-        [entries addArrangedSubview:row];
+        if (!query.length || [entry[@"text"] localizedCaseInsensitiveContainsString:query])
+            [rows addObject:@(i)];
     }];
-    if (!entries.arrangedSubviews.count) [entries addArrangedSubview:label(tr(@"没有匹配的听写记录",@"No matching dictations"),13,NO)];
-    [entries setFrameSize:entries.fittingSize];
-    [entries scrollPoint:NSMakePoint(0,entries.frame.size.height)];
+    matches=rows;
+    [entries reloadData];
+    [entries scrollRowToVisible:0];
+}
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)table {
+    return MAX(1,(NSInteger)matches.count);
+}
+- (BOOL)tableView:(NSTableView *)table shouldSelectRow:(NSInteger)row {
+    return NO;
+}
+- (NSView *)tableView:(NSTableView *)table viewForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
+    if (!matches.count) return label(tr(@"没有匹配的听写记录",@"No matching dictations"),13,NO);
+    if (row<0 || row>=(NSInteger)matches.count) return nil;
+    NSUInteger index=matches[row].unsignedIntegerValue;
+    if (index>=history.count) return nil;
+    NSStackView *cell=[table makeViewWithIdentifier:@"historyRow" owner:nil];
+    if (!cell) {
+        cell=stack(NO,6);
+        cell.identifier=@"historyRow";
+        NSTextField *title=label(@"",13,YES);
+        title.lineBreakMode=NSLineBreakByTruncatingTail;
+        [title.widthAnchor constraintEqualToConstant:265].active=YES;
+        [cell addArrangedSubview:title];
+        [cell addArrangedSubview:[self button:tr(@"复制",@"Copy") selector:@selector(copyText:)]];
+        [cell addArrangedSubview:[self button:tr(@"删除",@"Delete") selector:@selector(remove:)]];
+    }
+    NSString *text=history[index][@"text"];
+    NSTextField *title=(NSTextField *)cell.arrangedSubviews[0];
+    title.stringValue=text;
+    title.toolTip=text;
+    cell.arrangedSubviews[1].toolTip=text;
+    ((NSButton *)cell.arrangedSubviews[2]).tag=index;
+    return cell;
+}
+- (void)detachControls {
+    search.delegate=nil;
+    entries.delegate=nil;
+    entries.dataSource=nil;
+    search=nil;
+    entries=nil;
+    matches=nil;
+    notice=nil;
+    shortcutHint=nil;
+    tapStatus=nil;
+    inputHelp=nil;
+    for (int i=0;i<Accessibility;i++) accessButtons[i]=nil;
+    body=nil;
+}
+- (void)windowWillClose:(NSNotification *)notification {
+    [self detachControls];
+    window.contentView=[NSView new];
 }
 - (void)refresh {
+    [self detachControls];
     NSView *root=[NSView new];
     window.contentView=root;
     body=stack(YES,11);
@@ -346,11 +392,20 @@ static CloudController *controller;
         scroll.hasVerticalScroller=YES;
         [scroll.widthAnchor constraintEqualToConstant:456].active=YES;
         [scroll.heightAnchor constraintEqualToConstant:350].active=YES;
-        entries=stack(YES,7);
-        [self list];
+        entries=[[NSTableView alloc] initWithFrame:NSMakeRect(0,0,430,350)];
+        entries.headerView=nil;
+        entries.rowHeight=32;
+        entries.intercellSpacing=NSMakeSize(0,0);
+        entries.backgroundColor=NSColor.clearColor;
+        entries.style=NSTableViewStylePlain;
+        NSTableColumn *column=[[NSTableColumn alloc] initWithIdentifier:@"text"];
+        column.width=430;
+        column.resizingMask=NSTableColumnAutoresizingMask;
+        [entries addTableColumn:column];
+        entries.dataSource=self;
+        entries.delegate=self;
         scroll.documentView=entries;
-        [entries setFrameSize:entries.fittingSize];
-        [entries scrollPoint:NSMakePoint(0,entries.frame.size.height)];
+        [self list];
         [body addArrangedSubview:scroll];
     }
 }
@@ -384,10 +439,11 @@ void cloud_init(void) {
             backing:NSBackingStoreBuffered defer:NO];
         window.title=@"Hex Cloud";
         window.releasedWhenClosed=NO;
+        window.delegate=controller;
         [window center];
         if (!identity || !hex_mac_ax_trusted() || hex_mac_mic_auth_status()!=3)
             [controller show:nil];
-        else [controller refresh];
+        else checkAccess(NO);
         nextProbe=NSProcessInfo.processInfo.systemUptime+0.45;
     }
 }
@@ -399,7 +455,7 @@ uint64_t cloud_next(uint64_t event) {
         if (event==5) [controller show:nil];
         if (hideTime && NSProcessInfo.processInfo.systemUptime>=hideTime) {
             hideTime=0;
-            caption=nil;
+            setCaption(nil);
             hudMode=0;
         }
         if (setupAction) {
@@ -457,7 +513,7 @@ void cloud_configured(uint64_t kind,uint64_t rc,const uint8_t *bytes,size_t n) {
         settingUp=NO;
         candidate=nil;
         if (!rc) { identity=data; configBroken=NO; }
-        [controller refresh];
+        if (window.visible) [controller refresh];
         banner(!rc ? tr(@"连接成功",@"Connected") : rc==7 ? tr(@"本地配置保存失败",@"Could not save local configuration") :
             rc==5 ? tr(@"请检查配置或重新启用",@"Check configuration or enable again") : tr(@"连接失败，请检查网络或稍后重试",@"Connection failed. Check network and retry."));
     }
@@ -480,13 +536,11 @@ uint64_t cloud_hud(float *info, uint64_t count, uint8_t *out, uint64_t cap) {
         info[0]=hudMode;
         info[1]=level;
         info[2]=hudGeneration;
-        if (!hudMode) return 0;
-        if (!caption.length) return 0;
-        NSString *s=caption.length>256 ? [caption substringFromIndex:[caption rangeOfComposedCharacterSequenceAtIndex:caption.length-256].location] : caption;
-        NSData *d=[s dataUsingEncoding:NSUTF8StringEncoding];
-        if (d.length>cap) return 0;
-        memcpy(out,d.bytes,d.length);
-        return d.length;
+        if (count>3) info[3]=captionChanged;
+        captionChanged=NO;
+        if (!hudMode || !caption.length || caption.length>cap) return 0;
+        memcpy(out,caption.bytes,caption.length);
+        return caption.length;
     }
 }
 static void deliver(NSString *s) {
@@ -524,7 +578,7 @@ void cloud_display(uint64_t code,const uint8_t *text,uint64_t cap) {
         if (code==12) { hudMode=1; return; }
         if (code==1 || code==2) {
             if (code==2) polishing=YES;
-            if (s.length) caption=s;
+            if (s.length) setCaption(s);
             return;
         }
         // Recognition updates are provisional. A failed polish must never paste
@@ -539,9 +593,9 @@ void cloud_display(uint64_t code,const uint8_t *text,uint64_t cap) {
         hideTime=0;
         if (code==11 && hudMode!=1 && hudMode!=2) {
             hudGeneration++;
-            caption=nil;
+            setCaption(nil);
         }
-        if (code!=11) caption=nil;
+        if (code!=11) setCaption(nil);
         hudMode=0;
         level=0;
         switch(code) {

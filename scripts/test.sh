@@ -9,6 +9,10 @@ clang -Wall -Wextra -Werror tests/access.c -o .build/access-tests
 .build/access-tests
 clang -Wall -Wextra -Werror -fobjc-arc tests/voice_config.m -framework Foundation -o .build/voice-config-tests
 .build/voice-config-tests
+clang -Wall -Wextra -Werror -fobjc-arc tests/desktop.m libs/hex_host/mac/{audio_mac,hotkey_mac,paste_mac}.m \
+    -framework AppKit -framework AVFoundation -framework CoreAudio -framework AudioToolbox \
+    -framework IOKit -framework UniformTypeIdentifiers -framework Carbon -framework ApplicationServices -o .build/desktop-tests
+.build/desktop-tests
 clang -Wall -Wextra -Werror -fobjc-arc -Ilibs/hex_host/vendor/include -fsyntax-only libs/hex_host/mac/*.m
 .toolchain/blood-0.0.28 check
 HEX_CLOUD_TEST_BUILD=1 scripts/build.sh

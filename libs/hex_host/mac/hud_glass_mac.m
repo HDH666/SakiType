@@ -61,7 +61,7 @@ static NSWindow *hud_window(void) {
 
 // The Blood render loop runs on the AppKit main thread. Return 2 to
 // present Metal in the same transaction as a native geometry change.
-uint64_t cloud_glass(float x, float y, float w, float h, float alpha) {
+static uint64_t updateGlass(float x, float y, float w, float h, float alpha) {
     static NSView *glass, *rim;
     if (alpha <= 0 || w <= 0 || h <= 0) {
         if (!glass || glass.hidden) return 1;
@@ -70,7 +70,8 @@ uint64_t cloud_glass(float x, float y, float w, float h, float alpha) {
     }
     NSView *root = hud_window().contentView;
     if (!root) return 0;
-    if (glass.superview != root) {
+    BOOL created = glass.superview != root;
+    if (created) {
         NSView *metal = root.subviews.lastObject;
         Class cls = NSClassFromString(@"NSGlassEffectView");
         if (!metal || ![cls isSubclassOfClass:NSView.class]) return 0;
@@ -91,12 +92,23 @@ uint64_t cloud_glass(float x, float y, float w, float h, float alpha) {
     }
     float radius = fminf(w, h) * 0.5f;
     NSRect target = NSMakeRect(x, root.isFlipped ? y : root.bounds.size.height - (y+h), w, h);
-    if (!glass.hidden && NSEqualRects(glass.frame, target) && fabs(glass.alphaValue-alpha)<0.001) return 1;
+    // Suppress subpixel spring jitter that would otherwise trigger another
+    // AppKit glass layout and a synchronous Metal presentation.
+    CGFloat epsilon = 0.5 / MAX(1.0,root.window.backingScaleFactor);
+    NSRect old = glass.frame;
+    if (!glass.hidden && fabs(NSMinX(old)-NSMinX(target)) < epsilon &&
+        fabs(NSMinY(old)-NSMinY(target)) < epsilon &&
+        fabs(NSMaxX(old)-NSMaxX(target)) < epsilon &&
+        fabs(NSMaxY(old)-NSMaxY(target)) < epsilon &&
+        fabs(glass.alphaValue-alpha)<0.001) return 1;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    hex_apply_glass_pill(glass, rim, root.bounds.size.height, root.isFlipped, x,y,w,h,radius,alpha,YES);
+    hex_apply_glass_pill(glass, rim, root.bounds.size.height, root.isFlipped, x,y,w,h,radius,alpha,created || rim.layer.cornerRadius != radius);
     [CATransaction commit];
     return 2;
+}
+uint64_t cloud_glass(float x, float y, float w, float h, float alpha) {
+    @autoreleasepool { return updateGlass(x,y,w,h,alpha); }
 }
 static void hud_on_main(dispatch_block_t block) {
     if ([NSThread isMainThread]) block();

@@ -1,6 +1,7 @@
 // Called on the AppKit thread. Never request a second permission while the first
 // is outstanding, and never continuously reopen a denied prompt.
 static NSTextField *shortcutHint, *tapStatus;
+static NSString *listenerStatus;
 static NSButton *accessButtons[Accessibility];
 static NSButton *inputHelp;
 static bool strippedKeys, inputWarned;
@@ -18,7 +19,7 @@ static void showShortcut(void) {
         tr(@"按住 %@ 说话，松开上屏",@"Hold %@ to dictate, release to paste");
     NSString *hint=[NSString stringWithFormat:fmt,key];
     shortcutHint.stringValue=hint;
-    item.button.toolTip=[NSString stringWithFormat:@"%@ · %@",hint,tapStatus.stringValue ?: @""];
+    item.button.toolTip=[NSString stringWithFormat:@"%@ · %@",hint,listenerStatus ?: @""];
 }
 
 static void requestPermission(enum CloudPermission permission, BOOL manual) {
@@ -67,11 +68,12 @@ static void checkAccess(BOOL automatic) {
             accessButtons[i].enabled=!granted[i];
         }
         inputHelp.hidden=!offer;
-        tapStatus.stringValue=secure ? tr(@"安全输入中，快捷键暂停",@"Secure input active") :
+        listenerStatus=secure ? tr(@"安全输入中，快捷键暂停",@"Secure input active") :
             listening ? tr(@"快捷键监听中",@"Listening") :
             offer ? tr(@"需要输入监控",@"Input Monitoring needed") :
             !ax ? tr(@"等待系统授权",@"Permission needed") :
             tr(@"监听未就绪",@"Not listening");
+        tapStatus.stringValue=listenerStatus;
         tapStatus.textColor=listening && !secure ? NSColor.systemGreenColor : NSColor.secondaryLabelColor;
         showShortcut();
     }

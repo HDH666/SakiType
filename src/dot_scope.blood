@@ -557,6 +557,13 @@ pub fn DotScope.sample_ribbon(sc: DotScope, trace_idx: u64, x_pt: f32, end_feath
 /// Returns `true` while any animation is active.
 @budget(max_heap_allocs: 0)
 pub fn DotScope.step(mut sc: DotScope, dt_s: f32, mode: HudMode, input_level: f32) -> bool {
+    sc.advance(dt_s, mode, input_level, true)
+}
+
+/// Orb/caption rendering consumes the motion and voice envelopes, never the
+/// per-dot brightness buffers. Keep the same fixed-step animation clock.
+@budget(max_heap_allocs: 0)
+fn DotScope.advance(mut sc: DotScope, dt_s: f32, mode: HudMode, input_level: f32, draw_dots: bool) -> bool {
     sc.input_level = if mode is .Listening { input_level } else { 0.0 }
     if !(mode == sc.mode) {
         if sc.mode is .Hidden && !(mode is .Hidden) {
@@ -706,7 +713,7 @@ pub fn DotScope.step(mut sc: DotScope, dt_s: f32, mode: HudMode, input_level: f3
             sc.enter_scale_vel = nsv
         }
         sc.steps += 1
-        if (sc.steps & 1) == 0 {
+        if draw_dots && (sc.steps & 1) == 0 {
             step_beam(mut sc, 2.0 * h)
         }
         n_sub += 1

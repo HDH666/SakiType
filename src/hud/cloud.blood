@@ -35,6 +35,12 @@ pub fn CloudHud.open(resources: [u8]) -> CloudHud needs { ui.WindowHost, std.sys
     CloudHud { panel: move panel, scope: DotScope.new(ScopeTuning.default()) }
 }
 
+// Poll audio and input at the original cadence. Only coalesce redundant
+// animation frames; mode changes and text revisions always paint immediately.
+fn hud_frame_due(elapsed_ns: u64, transition: bool, revised: bool) -> bool {
+    transition || revised || elapsed_ns >= 15_500_000
+}
+
 pub fn CloudHud.paint(mut hud: CloudHud, now: u64, info: [f32], caption: [u8]) needs { ui.WindowHost, hex_host.Desktop } {
     let mode = if info[0] == 1.0 { HudMode.Listening }
         else if info[0] == 2.0 { HudMode.Processing }
@@ -42,6 +48,8 @@ pub fn CloudHud.paint(mut hud: CloudHud, now: u64, info: [f32], caption: [u8]) n
         else { HudMode.Hidden }
     if mode is .Hidden && !hud.visible { return }
     let reveal = !hud.visible || info[2] != hud.generation
+    let revised = info.len() < 4 || info[3] != 0.0
+    if !hud_frame_due(now - hud.last_ns, reveal || mode != hud.scope.mode, revised) { return }
     if reveal || hud.follow.due(now) { hud.place(now, reveal) }
     if reveal {
         hud.generation = info[2]
@@ -55,8 +63,8 @@ pub fn CloudHud.paint(mut hud: CloudHud, now: u64, info: [f32], caption: [u8]) n
     let dt = if hud.last_ns == 0 { 0.016f32 }
         else { hex_dsp.f32_clamp((now - hud.last_ns).to_f32() * 1.0e-9, 0.001, 0.05) }
     hud.last_ns = now
-    let _ = hud.scope.step(dt, mode, info[1])
     if !(mode is .Hidden) { hud.error = mode is .Error }
+    let _ = hud.scope.advance(dt, mode, info[1], hud.error)
     let want_cap = caption.len() > 0
     let pose = hud.scope.motion_pose()
     let hold = mode is .Hidden && !hud.error && pose.afterglow <= 0.004 && hud_window_alpha(pose) > 0.004

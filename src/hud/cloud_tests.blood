@@ -20,3 +20,22 @@ test "听写浮窗可以从录音切到等待再隐藏" {
     for _ in 0..120 { let _ = s.step(0.016, .Hidden, 0.0) }
     assert s.opacity < 0.005
 }
+
+test "合并动画帧时立即显示状态和字幕更新" {
+    assert !hud_frame_due(8_000_000,false,false)
+    assert hud_frame_due(16_000_000,false,false)
+    assert hud_frame_due(1,true,false)
+    assert hud_frame_due(1,false,true)
+}
+
+test "跳过点阵模拟保持光球音量和过渡一致" {
+    let reference = DotScope.new(ScopeTuning.default())
+    let orb = DotScope.new(ScopeTuning.default())
+    for i in 0..120 {
+        let mode = if i < 40 { HudMode.Listening } else if i < 80 { HudMode.Processing } else { HudMode.Hidden }
+        let _ = reference.step(0.016,mode,0.6)
+        let _ = orb.advance(0.016,mode,0.6,false)
+        assert reference.opacity == orb.opacity && reference.width_pt == orb.width_pt
+        assert reference.t0.glow_fast == orb.t0.glow_fast && reference.v0.level == orb.v0.level
+    }
+}
