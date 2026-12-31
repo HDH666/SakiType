@@ -6,7 +6,6 @@ Package {
         Dep { name: "abi" }
         Dep { name: "ui", allow_ffi: true }
         Dep { name: "ui.tokens" }
-        Dep { name: "motion" }
         Dep { name: "hex_dsp" }
     ]
     batches: [

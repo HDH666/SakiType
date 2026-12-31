@@ -1,23 +1,18 @@
-/// Blood Hex workspace: pure Blood DSP (`hex_dsp`), ASR worker (`hex_asr`) & loopback IPC/HTTP (`hex_net`),
-/// thin OS host (`hex_host`), synced upstream `pkg/*` (gitignored, never forked),
-/// vendored updater (`vendor/release`), `.Net`-free app core (`src`), binary root (`cmd/hex`), and standalone tools.
+/// Hex Cloud: macOS host, HUD, DSP and cloud dictation.
 Workspace {
-    toolchain: "0.0.28"
+    toolchain: "0.0.29"
     members: [
         "pkg/abi",
         "pkg/color",
         "pkg/gpu",
         "pkg/motion",
-        "pkg/objc",
         "pkg/ui/authority",
         "pkg/ui/doc",
         "pkg/ui/handoff",
         "pkg/ui/render_plan",
         "pkg/ui/tokens",
         "pkg/ui",
-        "pkg/bsqlite",
         "pkg/verify",
-        "pkg/image",
         "pkg/proto", "pkg/snappy", "libs/voice",
         "libs/hex_dsp", "libs/hex_host", "src", "cmd/hex"
     ]

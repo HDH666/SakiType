@@ -1,6 +1,6 @@
 # 开发手册
 
-首版目标为 Apple silicon macOS 15+。安装 Xcode Command Line Tools 和 Homebrew 的 opus、openssl@3。Blood 固定 0.0.28，官方包由安装脚本校验摘要。构建只读取本机的头文件和静态库。
+首版目标为 Apple silicon macOS 15+。安装 Xcode Command Line Tools 和 Homebrew 的 opus、openssl@3。Blood 固定 0.0.29，官方包由安装脚本校验摘要。构建只读取本机的头文件和静态库。
 
 ## 工作方式
 
@@ -14,7 +14,7 @@
 
 ```sh
 bash scripts/native.sh
-BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.28 test libs/voice/*_tests.blood cmd/hex/*_tests.blood
+BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 test libs/voice/*_tests.blood cmd/hex/*_tests.blood
 ```
 
 协议、配置和状态机测试在 libs/voice。通过真实静态库处理合成音频和模拟握手的用例在 cmd/hex。详见 [迁移与回退](BLOOD.md)。
@@ -26,7 +26,7 @@ brew install opus openssl@3
 bash scripts/install-toolchain.sh
 bash scripts/bootstrap.sh
 bash scripts/native.sh
-BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.28 check
+BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 check
 ```
 
 静态检查不等于链接成功。开发包与原 Hex 分开。本机运行不需要配置开发者证书。

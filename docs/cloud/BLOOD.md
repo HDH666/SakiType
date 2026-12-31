@@ -24,7 +24,7 @@
 | `libs/hex_host/mac/voice_io.m` | Foundation WebSocket、系统随机源、CommonCrypto、OpenSSL 密钥协商和 libopus |
 | `libs/hex_host/mac/desktop.m` | 设置页、授权、文件读写、检查结果呈现和粘贴 |
 
-构建使用仓库固定的 Blood 0.0.28 和同一提交的 proto、snappy。保留原 AppKit 宿主。业务和协议用 Blood 编写，应用中仍包含原生系统接口与静态库。TLS 和证书验证交由 Foundation。OpenSSL 只静态链接 libcrypto。
+构建使用仓库固定的 Blood 0.0.29 和同一提交的 proto、snappy。保留原 AppKit 宿主。业务和协议用 Blood 编写，应用中仍包含原生系统接口与静态库。TLS 和证书验证交由 Foundation。OpenSSL 只静态链接 libcrypto。
 
 ## 编译和打包
 

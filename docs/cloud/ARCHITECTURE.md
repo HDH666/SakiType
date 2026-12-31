@@ -63,3 +63,7 @@ HC-02 沿用 Voice Buddy 的文件格式。应用在自己的 Application Suppor
 ## D10　HC-13 共用浮窗
 
 原生设置保存 livePreview 偏好，随 HUD 状态传递是否使用点阵。Blood 在同一窗口切换 Live Words 和 HexPearl，不重建识别会话。切换时清除旧字幕布局，退场沿用上一帧样式。系统玻璃不可用时用 Metal 胶囊底色。打开流式字幕即可回到原显示方式。
+
+## D11　HC-14 依赖精简
+
+按 Blood 版本固定编译器与 pkg 快照，只同步工作区需要的模块。评估使用 AudioToolbox 系统 Opus 编码器，保持 Blood 负责分帧与会话。系统不支持指定格式时返回失败，不发送其他编码的音频。保留 URLSession 和 CommonCrypto，密钥协商需与既有协议兼容。依赖变更独立提交，可逐项回退。

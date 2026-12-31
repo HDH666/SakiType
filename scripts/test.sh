@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 bash scripts/native.sh
 export BLOOD_TOOLCHAIN=local MACOSX_DEPLOYMENT_TARGET=15.0
-if [[ ! -x .toolchain/blood-0.0.28 || ! -d pkg/ui || ! -f pkg/snappy/package.blood || ! -f pkg/proto/package.blood ]]; then bash scripts/bootstrap.sh; fi
+if [[ ! -x .toolchain/blood-0.0.29 || ! -f pkg/.sha256 || ! -d pkg/ui || ! -f pkg/snappy/package.blood || ! -f pkg/proto/package.blood ]]; then bash scripts/bootstrap.sh; fi
 mkdir -p .build
 clang -Wall -Wextra -Werror tests/access.c -o .build/access-tests
 .build/access-tests
@@ -14,9 +14,9 @@ clang -Wall -Wextra -Werror -fobjc-arc tests/desktop.m libs/hex_host/mac/{audio_
     -framework IOKit -framework UniformTypeIdentifiers -framework Carbon -framework ApplicationServices -o .build/desktop-tests
 .build/desktop-tests
 clang -Wall -Wextra -Werror -fobjc-arc -Ilibs/hex_host/vendor/include -fsyntax-only libs/hex_host/mac/*.m
-.toolchain/blood-0.0.28 check
+.toolchain/blood-0.0.29 check
 HEX_CLOUD_TEST_BUILD=1 scripts/build.sh
-.toolchain/blood-0.0.28 test libs/voice/*_tests.blood cmd/hex/*_tests.blood libs/hex_dsp/*_tests.blood src/hud/*_tests.blood src/dictation_tests.blood
+.toolchain/blood-0.0.29 test libs/voice/*_tests.blood cmd/hex/*_tests.blood libs/hex_dsp/*_tests.blood src/hud/*_tests.blood src/dictation_tests.blood
 app='.build/test/Hex Cloud.app/Contents'
 bin="$app/MacOS/hex-cloud"
 test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.hexcloud.dictation

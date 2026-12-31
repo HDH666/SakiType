@@ -17,12 +17,11 @@ if [[ ${1:-} != --unsigned && -f "$identity_file" ]]; then
         exit 1
     fi
 fi
-if [[ ! -x .toolchain/blood-0.0.28 || ! -d pkg/ui || ! -f pkg/snappy/package.blood || ! -f pkg/proto/package.blood ]]; then
-    bash scripts/install-toolchain.sh
+if [[ ! -x .toolchain/blood-0.0.29 || ! -f pkg/.sha256 || ! -d pkg/ui || ! -f pkg/snappy/package.blood || ! -f pkg/proto/package.blood ]]; then
     bash scripts/bootstrap.sh
 fi
 mkdir -p .build libs/hex_host/vendor
-.toolchain/blood-0.0.28 build hex_cmd.main -o .build/hex-cloud
+.toolchain/blood-0.0.29 build hex_cmd.main -o .build/hex-cloud
 stage=$(mktemp -d .build/bundle.XXXXXX)
 trap 'rm -rf "$stage"' EXIT
 app="$stage/Hex Cloud.app"

@@ -1,13 +1,17 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-tc=.toolchain/live-c3b7430d1
-if [[ ! -x "$tc/bin/blood" || ! -f "$tc/pkg/.sha256" || ! -f "$tc/pkg/proto/package.blood" || ! -f "$tc/pkg/snappy/package.blood" || ! -f "$tc/pkg/image/.sha256" ]]; then
-    bash scripts/install-toolchain.sh
+tc=.toolchain/live-e81cbcb1b
+bash scripts/install-toolchain.sh
+ln -sfn live-e81cbcb1b/bin/blood .toolchain/blood-0.0.29
+# The installer already selected and verified the complete package snapshot.
+# Stage it as a unit so old files cannot leak into a new compiler version.
+stage=$(mktemp -d .toolchain/bootstrap.XXXXXX)
+ditto "$tc/pkg" "$stage/pkg"
+if [[ -e pkg || -L pkg ]]; then mv pkg "$stage/previous"; fi
+if ! mv "$stage/pkg" pkg; then
+    if [[ -d "$stage/previous" ]]; then mv "$stage/previous" pkg; fi
+    exit 1
 fi
-ln -sfn live-c3b7430d1/bin/blood .toolchain/blood-0.0.28
-mkdir -p pkg
-for module in abi bsqlite color gpu image motion objc ui verify proto snappy; do
-    ditto "$tc/pkg/$module" "pkg/$module"
-done
-BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.28 --version
+rm -rf "$stage"
+BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 --version

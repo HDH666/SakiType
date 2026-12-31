@@ -1,23 +1,22 @@
 #!/usr/bin/env bash
 # Download, SHA-256-verify, and unpack the Blood Hex toolchain
 # (macOS arm64, Linux x86_64, Linux arm64, Windows x86_64):
-#   - pinned Blood 0.0.28 compiler + bundled std-store from public anomalyco/blood (v0.0.28)
-#   - pinned upstream pkg/{abi,objc,ui,bsqlite,verify,color,gpu,motion,proto,snappy,image} from public anomalyco/blood
-#     (c3b7430d145ebedb7248e0b92a86780d14c8c211), verified against pinned SHA-256 tree digests
+#   - pinned Blood 0.0.29 compiler + bundled std-store from public anomalyco/blood (v0.0.29)
+#   - pinned upstream pkg/{abi,ui,verify,color,gpu,motion,proto,snappy} from public anomalyco/blood
+#     (e81cbcb1b714fe58b5f7105029795fb684385674), verified against pinned SHA-256 tree digests
 #     (no GH_TOKEN required)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BLOOD_VER="0.0.28"
-REV="c3b7430d1"
+BLOOD_VER="0.0.29"
+REV="e81cbcb1b"
 BLOOD_REPO="anomalyco/blood"
 BLOOD_GIT_URL="${BLOOD_GIT_URL:-https://github.com/${BLOOD_REPO}.git}"
 BLOOD_TAG="v${BLOOD_VER}"
 
 # Pinned public anomalyco/blood commit + deterministic SHA-256 tree digests.
-BLOOD_PKG_COMMIT="c3b7430d145ebedb7248e0b92a86780d14c8c211"
-PKG_TREE_SHA256="f9199ea09e50bc9f0167a45a63241862eae74672031effea7482d819cc47bb4f"
-IMAGE_TREE_SHA256="0d83675981d46edb7e17a044a049739e587a789d70c78e747b2deac888c7854c"
+BLOOD_PKG_COMMIT="e81cbcb1b714fe58b5f7105029795fb684385674"
+PKG_TREE_SHA256="60468ebf5f8766feef7713c7cc7123008f2d2da206dda6dbaae8704b4c1bb261"
 
 WGPU_REPO="gfx-rs/wgpu-native"
 WGPU_VER="v29.0.1.1"
@@ -48,19 +47,19 @@ COMPILER_SYSROOT_REL="std-store/sysroot.k2"
 case "${HOST_OS}/${HOST_ARCH}" in
   Darwin/arm64)
     PLATFORM="macos-arm64"
-    EXPECTED_SHA256="67037f4b13d6e8eacfd9f320dac2a02f9f6fe393263bed06d02ba281db2d9ee1"
+    EXPECTED_SHA256="f9d08c66232ecf20ac9b57653e9556fd1f21e956e72cae2ba7cf829e303e7e86"
     WGPU_ZIP_NAME=""
     WGPU_SHA256=""
     ;;
   Linux/x86_64)
     PLATFORM="linux-x86_64"
-    EXPECTED_SHA256="6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b"
+    EXPECTED_SHA256="9b79537d6096747979ea1d63d92a14aacd4a041ab8e1b4c6e8e74329ab421083"
     WGPU_ZIP_NAME="wgpu-linux-x86_64-release.zip"
     WGPU_SHA256="95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a"
     ;;
   Linux/aarch64|Linux/arm64)
     PLATFORM="linux-arm64"
-    EXPECTED_SHA256="657610f36a2c0b04148a651f2f1308f58ef304e11f2991a4b7e0ad2207db1bce"
+    EXPECTED_SHA256="7d89c373b932ae318c022644e7101fa9a2cd792ff293e76012c19abcc5b51025"
     WGPU_ZIP_NAME="wgpu-linux-aarch64-release.zip"
     WGPU_SHA256="015fcdf1dbae82e614a783cc38017e5399ae0927a889fe9b69c9b664bc61b47a"
     ;;
@@ -72,7 +71,7 @@ case "${HOST_OS}/${HOST_ARCH}" in
     COMPILER_DIR="$DEST/blood"
     COMPILER_BIN_REL="bin/blood.exe"
     COMPILER_SYSROOT_REL="share/blood/std-store/sysroot.k2"
-    EXPECTED_SHA256="096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b"
+    EXPECTED_SHA256="d171ec135ccffc0ef69a218c25bcb349578775ad614adc26799cbc832d1388bb"
     WGPU_ZIP_NAME=""
     WGPU_SHA256=""
     ;;
@@ -169,22 +168,12 @@ rm_tree_writable() {
 install_pkg_bundle() {
   local pkg_dest="$DEST/pkg"
   local pkg_stamp="$pkg_dest/.sha256"
-  local img_dest="$pkg_dest/image"
-  local img_stamp="$img_dest/.sha256"
-  local need_pkg=1
-  local need_img=1
-  if [[ "$FORCE" -eq 0 && -f "$pkg_dest/abi/package.blood" && -f "$pkg_dest/objc/package.blood" \
-        && -d "$pkg_dest/ui/tokens" && -f "$pkg_dest/bsqlite/fts5/fts5.blood" \
-        && -f "$pkg_dest/verify/package.blood" && -f "$pkg_dest/color/package.blood" \
-        && -f "$pkg_dest/gpu/package.blood" && -f "$pkg_dest/motion/package.blood" \
-        && -f "$pkg_stamp" && "$(tr -d '\r' < "$pkg_stamp")" == "$PKG_TREE_SHA256" ]]; then
-    need_pkg=0
-  fi
-  if [[ "$FORCE" -eq 0 && -f "$img_dest/package.blood" \
-        && -f "$img_stamp" && "$(tr -d '\r' < "$img_stamp")" == "$IMAGE_TREE_SHA256" ]]; then
-    need_img=0
-  fi
-  if [[ "$need_pkg" -eq 0 && "$need_img" -eq 0 ]]; then
+  local modules=(abi ui verify color gpu motion proto snappy)
+  local p ready=1
+  for p in "${modules[@]}"; do
+    if [[ ! -f "$pkg_dest/$p/package.blood" ]]; then ready=0; fi
+  done
+  if [[ "$FORCE" -eq 0 && "$ready" -eq 1 && -f "$pkg_stamp" && "$(cat "$pkg_stamp")" == "$PKG_TREE_SHA256" ]]; then
     return 0
   fi
   command -v git >/dev/null 2>&1 || {
@@ -207,49 +196,28 @@ install_pkg_bundle() {
     GIT_TERMINAL_PROMPT=0 git -C "$repo_dir" -c credential.helper= \
       fetch -q --depth 1 --filter=blob:none --no-tags origin "$BLOOD_PKG_COMMIT"
 
-    if [[ "$need_pkg" -eq 1 ]]; then
-      GIT_TERMINAL_PROMPT=0 git -C "$repo_dir" -c credential.helper= \
-        archive "$BLOOD_PKG_COMMIT" pkg/abi pkg/objc pkg/ui pkg/bsqlite pkg/verify pkg/color pkg/gpu pkg/motion pkg/proto pkg/snappy \
-        | tar -x -C "$unpack"
-      for p in abi objc ui bsqlite verify color gpu motion proto snappy; do
-        if [[ ! -f "$unpack/pkg/$p/package.blood" ]]; then
-          printf 'install-toolchain.sh: fetched archive is missing pkg/%s/package.blood.\n' "$p" >&2
-          exit 1
-        fi
-      done
-      actual_pkg_sha="$(compute_tree_sha256 "$unpack/pkg" abi objc ui bsqlite verify color gpu motion proto snappy)"
-      if [[ "$actual_pkg_sha" != "$PKG_TREE_SHA256" ]]; then
-        printf 'install-toolchain.sh: pkg/* tree SHA-256 mismatch (expected %s, got %s).\n' "$PKG_TREE_SHA256" "$actual_pkg_sha" >&2
+    GIT_TERMINAL_PROMPT=0 git -C "$repo_dir" -c credential.helper= \
+      archive "$BLOOD_PKG_COMMIT" "${modules[@]/#/pkg/}" \
+      | tar -x -C "$unpack"
+    for p in "${modules[@]}"; do
+      if [[ ! -f "$unpack/pkg/$p/package.blood" ]]; then
+        printf 'install-toolchain.sh: fetched archive is missing pkg/%s/package.blood.\n' "$p" >&2
         exit 1
       fi
-      rm -f "$pkg_stamp"
-      for p in abi objc ui bsqlite verify color gpu motion proto snappy; do
-        rm_tree_writable "$pkg_dest/$p"
-        mv "$unpack/pkg/$p" "$pkg_dest/$p"
-      done
-      printf '%s\n' "$PKG_TREE_SHA256" > "$pkg_stamp.tmp"
-      mv -f "$pkg_stamp.tmp" "$pkg_stamp"
-      printf 'Installed Blood pkg snapshot (%s) into %s\n' "$REV" "$pkg_dest" >&2
+    done
+    actual_pkg_sha="$(compute_tree_sha256 "$unpack/pkg" "${modules[@]}")"
+    if [[ "$actual_pkg_sha" != "$PKG_TREE_SHA256" ]]; then
+      printf 'install-toolchain.sh: pkg/* tree SHA-256 mismatch (expected %s, got %s).\n' "$PKG_TREE_SHA256" "$actual_pkg_sha" >&2
+      exit 1
     fi
-
-    if [[ "$need_img" -eq 1 ]]; then
-      GIT_TERMINAL_PROMPT=0 git -C "$repo_dir" -c credential.helper= \
-        archive "$BLOOD_PKG_COMMIT" pkg/image \
-        | tar -x -C "$unpack"
-      if [[ ! -f "$unpack/pkg/image/package.blood" ]]; then
-        printf 'install-toolchain.sh: fetched archive is missing pkg/image/package.blood.\n' >&2
-        exit 1
-      fi
-      actual_img_sha="$(compute_tree_sha256 "$unpack/pkg" image)"
-      if [[ "$actual_img_sha" != "$IMAGE_TREE_SHA256" ]]; then
-        printf 'install-toolchain.sh: pkg/image tree SHA-256 mismatch (expected %s, got %s).\n' "$IMAGE_TREE_SHA256" "$actual_img_sha" >&2
-        exit 1
-      fi
-      printf '%s\n' "$IMAGE_TREE_SHA256" > "$unpack/pkg/image/.sha256"
-      rm_tree_writable "$img_dest"
-      mv "$unpack/pkg/image" "$img_dest"
-      printf 'Installed Blood pkg/image snapshot (%s) into %s\n' "${BLOOD_PKG_COMMIT:0:8}" "$img_dest" >&2
-    fi
+    rm -f "$pkg_stamp"
+    for p in "${modules[@]}"; do
+      rm_tree_writable "$pkg_dest/$p"
+      mv "$unpack/pkg/$p" "$pkg_dest/$p"
+    done
+    printf '%s\n' "$PKG_TREE_SHA256" > "$pkg_stamp.tmp"
+    mv -f "$pkg_stamp.tmp" "$pkg_stamp"
+    printf 'Installed Blood pkg snapshot (%s) into %s\n' "$REV" "$pkg_dest" >&2
   )
 }
 
@@ -358,7 +326,7 @@ if [[ ! -x "$COMPILER_DIR.new/$COMPILER_BIN_REL" || ! -s "$COMPILER_DIR.new/$COM
   exit 1
 fi
 if [[ "$PLATFORM" != "windows-x86_64" ]]; then
-  # Blood 0.0.28 rejects group/other-writable compiler dirs when opening bundled share/ (e.g. umask 0002).
+  # Blood 0.0.29 rejects group/other-writable compiler dirs when opening bundled share/ (e.g. umask 0002).
   chmod go-w "$COMPILER_DIR.new"
   chmod +x "$COMPILER_DIR.new/$COMPILER_BIN_REL"
 fi

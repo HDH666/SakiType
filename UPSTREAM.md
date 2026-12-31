@@ -10,7 +10,7 @@
 | --- | --- | --- | --- | --- |
 | [Voice Buddy 云端识别模块](https://github.com/junyudev/voicebuddy/tree/dev/crates/voice-buddy) | [ccb8cb1](https://github.com/junyudev/voicebuddy/tree/ccb8cb1f633578fb4ddaa2f5745a5d5e03ac4151/crates/voice-buddy)，来自 superhex-rebrand | [dev · 0cc89f6](https://github.com/junyudev/voicebuddy/tree/0cc89f63792cc29ccaba1ccc4891c7c4c248d65d/crates/voice-buddy) | 2027-01-01 | 核心协议文件未变。长录音重试待评估 |
 | [Hex 的 blood 分支](https://github.com/anomalyco/hex/tree/blood) | [69d0e77](https://github.com/anomalyco/hex/tree/69d0e77cfc80c0dfb020b4e9f9d4a659dbbc17bc) | [3fa9580](https://github.com/anomalyco/hex/compare/69d0e77cfc80c0dfb020b4e9f9d4a659dbbc17bc..3fa958023fe8577ce43b6b151f431c7f47882eec) | 2027-01-01 | 另有两次提交。按变更文件清单，未涉及下表列出的按键、采集、粘贴与浮窗文件 |
-| [Blood 正式发布](https://github.com/anomalyco/blood/releases/latest) | [v0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28)，官方包 [c3b7430](https://github.com/anomalyco/blood/tree/c3b7430d145ebedb7248e0b92a86780d14c8c211/pkg) | v0.0.28 | 2027-01-01 | 与项目固定版本一致，按正式发布跟踪 |
+| [Blood 正式发布](https://github.com/anomalyco/blood/releases/latest) | [v0.0.29](https://github.com/anomalyco/blood/releases/tag/v0.0.29)，官方包 [e81cbcb](https://github.com/anomalyco/blood/tree/e81cbcb1b714fe58b5f7105029795fb684385674/pkg) | v0.0.29 | 2027-01-01 | 与项目固定版本一致，按正式发布跟踪 |
 
 **采用基线**用于追溯本地行为的来源。**上次核对**用于确定下一次从哪里看起。选择性移植时记录具体改动和本地提交，保留尚未处理的差异。只看过上游不会改变应用行为。
 
