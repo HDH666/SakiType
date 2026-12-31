@@ -39,3 +39,17 @@ test "跳过点阵模拟保持光球音量和过渡一致" {
         assert reference.t0.glow_fast == orb.t0.glow_fast && reference.v0.level == orb.v0.level
     }
 }
+
+test "音频点阵在录音和等待阶段绘制像素且不输出文字" {
+    let scope = DotScope.new(ScopeTuning.default())
+    let fb = ui.engine.FrameBuffers.new()
+    let bytes: Vec<u8> = []
+    for mode in [HudMode.Listening, HudMode.Processing] {
+        for _ in 0..45 { let _ = scope.advance(0.016, mode, 0.65, true) }
+        let u = scope.uniforms(2.0)
+        warm_hud_dot_lattice(mut scope, .HexPearl, u)
+        build_single_pill_frame_ex(mut fb, mut bytes, scope, .HexPearl, 588.0, 120.0,
+            2.0, .OverlayCaptionAbove, "", true, 0.0, HUD_PILL_EDGE_INSET_PT)
+        assert fb.quads.len() > 20 && bytes.len() == 0
+    }
+}

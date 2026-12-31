@@ -23,7 +23,7 @@ static NSWindow *window;
 static NSTextField *notice;
 static NSMenuItem *retryItem, *discardItem;
 static NSData *caption;
-static BOOL captionChanged;
+static BOOL captionChanged, audioDots;
 static int64_t target;
 static int hudMode;
 static uint16_t hudGeneration;
@@ -142,6 +142,7 @@ static CloudController *controller;
         else [prefs setInteger:p.indexOfSelectedItem forKey:c.identifier];
     } else [prefs setBool:((NSSwitch *)c).state==NSControlStateValueOn forKey:c.identifier];
     if ([c.identifier isEqual:@"mic"] || [c.identifier isEqual:@"shortcut"] || [c.identifier isEqual:@"toggle"]) action=3;
+    if ([c.identifier isEqual:@"livePreview"]) audioDots=![prefs boolForKey:@"livePreview"];
     showShortcut();
     if ([c.identifier isEqual:@"language"]) { [self menu]; [self refresh]; }
 }
@@ -376,6 +377,7 @@ static CloudController *controller;
         [body addArrangedSubview:controls];
         checkAccess(NO);
     } else if (page==1) {
+        [self option:tr(@"流式字幕（关闭后显示音频点阵）",@"Live captions (off shows audio dots)") key:@"livePreview"];
         [self option:tr(@"智能润色",@"Polish text") key:@"polish"];
         [self option:tr(@"自动分段",@"Automatic paragraphs") key:@"paragraph"];
         [self option:tr(@"去除冗余表达",@"Reduce repetition") key:@"reduce"];
@@ -423,7 +425,8 @@ static void setIcon(BOOL active) {
 void cloud_init(void) {
     @autoreleasepool {
         prefs=NSUserDefaults.standardUserDefaults;
-        [prefs registerDefaults:@{@"shortcut":@(shortcutIndex(-1)),@"spacing":@YES,@"historyEnabled":@YES,@"paragraph":@YES,@"reduce":@YES,@"warm":@NO}];
+        [prefs registerDefaults:@{@"shortcut":@(shortcutIndex(-1)),@"spacing":@YES,@"historyEnabled":@YES,@"paragraph":@YES,@"reduce":@YES,@"warm":@NO,@"livePreview":@YES}];
+        audioDots=![prefs boolForKey:@"livePreview"];
         history=[prefs arrayForKey:@"history"] ?: @[];
         BOOL missing=NO;
         NSData *saved=loadVoiceConfig(voiceDirectory(),&missing);
@@ -536,9 +539,11 @@ uint64_t cloud_hud(float *info, uint64_t count, uint8_t *out, uint64_t cap) {
         info[0]=hudMode;
         info[1]=level;
         info[2]=hudGeneration;
-        if (count>3) info[3]=captionChanged;
+        BOOL dots=audioDots && (hudMode==1 || hudMode==2);
+        if (count>4) info[4]=dots;
+        if (count>3) info[3]=captionChanged && !dots;
         captionChanged=NO;
-        if (!hudMode || !caption.length || caption.length>cap) return 0;
+        if (dots || !hudMode || !caption.length || caption.length>cap) return 0;
         memcpy(out,caption.bytes,caption.length);
         return caption.length;
     }

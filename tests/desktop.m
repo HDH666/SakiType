@@ -1,4 +1,4 @@
-// Isolated AppKit state. No defaults store, clipboard, hotkey or audio session.
+// Isolated AppKit state. No app defaults, clipboard, hotkey or audio session.
 #import "../libs/hex_host/mac/desktop.m"
 #include <assert.h>
 
@@ -35,15 +35,43 @@ int main(void) {
         assert(entries.numberOfRows==99);
         [window close];
 
-        float info[4]={0};
+        float info[5]={0};
         uint8_t buf[1024];
         hudMode=1;
         setCaption(@"你好");
-        assert(cloud_hud(info,4,buf,sizeof(buf))==6 && info[3]==1);
-        assert(cloud_hud(info,4,buf,sizeof(buf))==6 && info[3]==0);
+        assert(cloud_hud(info,5,buf,sizeof(buf))==6 && info[3]==1);
+        assert(cloud_hud(info,5,buf,sizeof(buf))==6 && info[3]==0);
         setCaption(@"您好");
-        assert(cloud_hud(info,4,buf,sizeof(buf))==6 && info[3]==1);
+        assert(cloud_hud(info,5,buf,sizeof(buf))==6 && info[3]==1);
         assert(memcmp(buf,"您好",6)==0);
+        NSString *suite=NSUUID.UUID.UUIDString;
+        prefs=[[NSUserDefaults alloc] initWithSuiteName:suite];
+        [prefs registerDefaults:@{@"livePreview":@YES}];
+        page=1;
+        [controller refresh];
+        NSStackView *rowPreview=(NSStackView *)body.arrangedSubviews[3];
+        NSSwitch *toggle=(NSSwitch *)rowPreview.arrangedSubviews.lastObject;
+        assert([toggle.identifier isEqual:@"livePreview"] && toggle.state==NSControlStateValueOn);
+        toggle.state=NSControlStateValueOff;
+        [controller change:toggle];
+        assert(![prefs boolForKey:@"livePreview"] && !action);
+        setCaption(@"隐藏的草稿");
+        assert(cloud_hud(info,5,buf,sizeof(buf))==0 && info[4]==1 && info[3]==0);
+        hudMode=2;
+        assert(cloud_hud(info,5,buf,sizeof(buf))==0 && info[4]==1);
+        [controller refresh];
+        rowPreview=(NSStackView *)body.arrangedSubviews[3];
+        toggle=(NSSwitch *)rowPreview.arrangedSubviews.lastObject;
+        assert(toggle.state==NSControlStateValueOff);
+        toggle.state=NSControlStateValueOn;
+        [controller change:toggle];
+        assert(cloud_hud(info,5,buf,sizeof(buf))==15 && info[4]==0);
+        toggle.state=NSControlStateValueOff;
+        [controller change:toggle];
+        showToast(@"错误提示");
+        assert(cloud_hud(info,5,buf,sizeof(buf))==12 && info[4]==0 && info[0]==3);
+        [prefs removePersistentDomainForName:suite];
+        [window close];
     }
     return 0;
 }

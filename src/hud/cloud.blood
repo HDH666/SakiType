@@ -17,6 +17,7 @@ pub struct CloudHud {
     priv shader_ready: bool = false
     priv generation: f32 = -1.0
     priv error: bool = false
+    priv dots: bool = false
     priv panel: ui.Window
     priv scope: DotScope
     priv visible: bool = false
@@ -47,11 +48,13 @@ pub fn CloudHud.paint(mut hud: CloudHud, now: u64, info: [f32], caption: [u8]) n
         else if info[0] == 3.0 { HudMode.Error }
         else { HudMode.Hidden }
     if mode is .Hidden && !hud.visible { return }
-    let reveal = !hud.visible || info[2] != hud.generation
+    let dots = if mode is .Hidden { hud.dots } else { info.len() > 4 && info[4] != 0.0 && !(mode is .Error) }
+    let reveal = !hud.visible || info[2] != hud.generation || dots != hud.dots
     let revised = info.len() < 4 || info[3] != 0.0
     if !hud_frame_due(now - hud.last_ns, reveal || mode != hud.scope.mode, revised) { return }
     if reveal || hud.follow.due(now) { hud.place(now, reveal) }
     if reveal {
+        hud.dots = dots
         hud.generation = info[2]
         hud.cap.clear()
         hud.orbit.launch()
@@ -64,8 +67,8 @@ pub fn CloudHud.paint(mut hud: CloudHud, now: u64, info: [f32], caption: [u8]) n
         else { hex_dsp.f32_clamp((now - hud.last_ns).to_f32() * 1.0e-9, 0.001, 0.05) }
     hud.last_ns = now
     if !(mode is .Hidden) { hud.error = mode is .Error }
-    let _ = hud.scope.advance(dt, mode, info[1], hud.error)
-    let want_cap = caption.len() > 0
+    let _ = hud.scope.advance(dt, mode, info[1], hud.error || dots)
+    let want_cap = !dots && caption.len() > 0
     let pose = hud.scope.motion_pose()
     let hold = mode is .Hidden && !hud.error && pose.afterglow <= 0.004 && hud_window_alpha(pose) > 0.004
     if !hold { let _ = hud.scope.step_caption(dt, want_cap) }
@@ -84,16 +87,20 @@ pub fn CloudHud.paint(mut hud: CloudHud, now: u64, info: [f32], caption: [u8]) n
         build_single_pill_frame(mut hud.panel.core.fb, mut hud.bytes, hud.scope, .HexPearl,
             588.0, 120.0, hud.scale, surface, line)
     } else {
-        if want_cap { hud.cap.set_text_measured(hud.panel.host_handle(), line) }
-        let _ = hud.cap.step(dt, LIVE_WORDS_DEFAULT_WIDTH.to_f32())
         let (lv, _) = live_voice_reactivity(hud.scope.t0.glow_fast, hud.scope.v0.level)
         hud.optic_v = step_optic_voice(hud.optic_v, lv, dt)
         let pulse = step_optic_syllable(mut hud.fast, mut hud.slow, lv, dt)
-        hud.orbit.step_words(dt, hud.scope.input_level, hud.cap.words.len() > 0 && hud.scope.caption_alpha > 0.05)
         let half_h = hud.scope.tuning.height_pt * 0.5
         let cy = if hud.above { 120.0 - hud.inset - half_h + pose.dy } else { HUD_PILL_EDGE_INSET_PT + half_h - pose.dy }
-        sync = paint_words(mut hud.panel.core.fb, mut hud.bytes, hud.scope, pose, hud.cap,
-            want_cap, cy, hud.orbit, hud.optic_v, pulse, hud.shader_ready)
+        if dots {
+            sync = hud.paint_dots(pose, cy, pulse)
+        } else {
+            if want_cap { hud.cap.set_text_measured(hud.panel.host_handle(), line) }
+            let _ = hud.cap.step(dt, LIVE_WORDS_DEFAULT_WIDTH.to_f32())
+            hud.orbit.step_words(dt, hud.scope.input_level, hud.cap.words.len() > 0 && hud.scope.caption_alpha > 0.05)
+            sync = paint_words(mut hud.panel.core.fb, mut hud.bytes, hud.scope, pose, hud.cap,
+                want_cap, cy, hud.orbit, hud.optic_v, pulse, hud.shader_ready)
+        }
     }
     host_alpha(hud_window_alpha(pose))
     if !hud.visible {
@@ -105,6 +112,28 @@ pub fn CloudHud.paint(mut hud: CloudHud, now: u64, info: [f32], caption: [u8]) n
     } else {
         let _ = hud.panel.flush(hud.bytes.view_of(), ui.engine.FrameKind.Paint, true)
     }
+}
+
+// Blood Hex's default HexPearl lattice, on the same panel as Live Words.
+priv fn CloudHud.paint_dots(mut hud: CloudHud, pose: HudMotionPose, cy: f32, pulse: f32) -> bool needs { hex_host.Desktop } {
+    let u = hud.scope.uniforms(hud.scale)
+    warm_hud_dot_lattice(mut hud.scope, .HexPearl, u)
+    let w = HUD_WIN_W.to_f32()
+    let h = HUD_WIN_H.to_f32()
+    let pw = u.width_pt * pose.sx
+    let ph = u.height_pt * pose.sy
+    let pill = ui.Rect.new((w - pw) * 0.5, cy - ph * 0.5, pw, ph)
+    let op = if pose.afterglow <= 0.004 { 1.0 } else { pose.op }
+    let alpha = ui.clamp01(op * pose.fill_k * (1.0 - 0.55 * pose.soft_k))
+    let glass = host_glass(pill, alpha)
+    let surface = if hud.above { PillSurface.OverlayCaptionAbove } else { PillSurface.OverlayCaptionBelow }
+    build_single_pill_frame_ex(mut hud.panel.core.fb, mut hud.bytes, hud.scope, .HexPearl,
+        w, h, hud.scale, surface, "", glass != 0, 0.0, hud.inset)
+    if hud.shader_ready && glass != 0 {
+        hud.panel.core.fb.quads.push(glass_material_pulsed(pill, ui.Rect.new(0.0, 0.0, w, h),
+            GLASS_OBSIDIAN_CLEAN, hud.optic_v, pulse, hud.scope.time_s, 1.0, alpha, Palette.dark()))
+    }
+    glass == 2
 }
 
 priv fn CloudHud.place(mut hud: CloudHud, now: u64, immediate: bool) needs { ui.WindowHost } {

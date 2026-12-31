@@ -183,7 +183,7 @@ priv fn loop_app() needs { ui.WindowHost, std.sys.Fs, hex_host.Desktop, hex_host
     let buf: [u8; 4096] = [0; 4096]
     let n = hex_host.Desktop.resources(mut buf)
     let hud = hex.CloudHud.open(buf[0..n])
-    let info: [f32; 4] = [0.0; 4]
+    let info: [f32; 5] = [0.0; 5]
     hex_host.Desktop.init_app()
     let t = Take { sinc: hex_dsp.ClipResampler16k.for_rate(16000), linear: hex_dsp.LinearResampler.new(16000,16000) }
     let valid = try { let _ = read_config()?; 0u64 } catch { _ => 5u64 }
