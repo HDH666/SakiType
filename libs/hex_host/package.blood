@@ -9,7 +9,7 @@ Package {
                 c_sources: ["mac/voice_io.m", "mac/audio_mac.m", "mac/hotkey_mac.m", "mac/paste_mac.m", "mac/desktop.m", "mac/hud_glass_mac.m"]
                 include_dirs: ["mac", "vendor/include"]
                 c_flags: ["-fobjc-arc", "-O3", "-Wall", "-Wextra", "-Werror"]
-                libs: ["opus", "crypto"]
+                libs: ["crypto"]
                 frameworks: ["AppKit", "Foundation", "AVFoundation", "CoreAudio", "AudioToolbox", "Carbon", "ApplicationServices", "Security", "IOKit", "QuartzCore", "UniformTypeIdentifiers"]
                 ld_flags: ["-Lvendor"]
             }

@@ -30,7 +30,7 @@ mkdir -p "$app/Contents/MacOS" "$res"
 cp .build/hex-cloud "$app/Contents/MacOS/hex-cloud"
 cp resources/Info.plist "$app/Contents/"
 cp resources/BloodHex.icns resources/icons/menubar*.png shaders/hex_hud.metal pkg/ui/mac/{ui_types,shaders}.metal.inc "$res/"
-cp LICENSE THIRD_PARTY_NOTICES.md libs/hex_host/vendor/{Opus,OpenSSL}-LICENSE "$res/"
+cp LICENSE THIRD_PARTY_NOTICES.md libs/hex_host/vendor/OpenSSL-LICENSE "$res/"
 cp libs/voice/VoiceBuddy-LICENSE "$res/"
 plutil -lint "$app/Contents/Info.plist"
 if [[ -n "$identity" ]]; then

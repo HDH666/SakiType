@@ -2,7 +2,7 @@
 
 Hex Cloud 基于 MIT 许可的 anomalyco/hex Blood 分支。识别服务协议实现和兼容测试改写自 junyudev/voicebuddy 的 crates/voice-buddy，版本 ccb8cb1。应用资源内附 LICENSE 和 VoiceBuddy-LICENSE。
 
-libopus 和 OpenSSL 3 的 libcrypto 静态链接进应用。打包时从实际参与构建的安装目录复制 Opus-LICENSE 和 OpenSSL-LICENSE。OpenSSL 使用 Apache License 2.0。
+Opus 编码由 macOS AudioToolbox 提供。OpenSSL 3 的 libcrypto 静态链接进应用，安装包附带 OpenSSL-LICENSE。OpenSSL 使用 Apache License 2.0。
 
 ### Blood Standard Library and Packages
 

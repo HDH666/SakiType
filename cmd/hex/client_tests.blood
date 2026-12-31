@@ -275,3 +275,23 @@ test "识别文本含零字节时不提交截断结果" {
         assert c.poll([],1,mut out) == 4 && out[0] == 0
     }
 }
+
+test "系统 Opus 连续输出单声道裸包并拒绝超长帧" {
+    provide { hex_host.CloudIO } {
+        let enc = hex_host.CloudIO.encoder()
+        assert enc != 0
+        let pcm: [f32;321] = [0.0;321]
+        let packet: [u8;1500] = [0;1500]
+        assert hex_host.CloudIO.encode(enc,pcm,mut packet) == 0
+        for k in 0..100 {
+            if k >= 10 {
+                for i in 0..320 { pcm[i] = 0.25 * std.f32.sin((k * 320 + i).to_f32() * 0.09) }
+            }
+            let samples = if k == 99 { 1u64 } else { 320u64 }
+            let n = hex_host.CloudIO.encode(enc,pcm[0..samples],mut packet)
+            assert n > 0 && n <= 1275
+            assert (packet[0] & 4) == 0
+        }
+        hex_host.CloudIO.encoder_free(enc)
+    }
+}

@@ -5,7 +5,7 @@
 #define OPENSSL_API_COMPAT 0x10101000L
 #import <openssl/ec.h>
 #import <openssl/obj_mac.h>
-#import <opus/opus.h>
+#import <AudioToolbox/AudioToolbox.h>
 
 uint64_t cloud_random(uint8_t *out, size_t n) {
     return SecRandomCopyBytes(kSecRandomDefault,n,out)==errSecSuccess;
@@ -41,28 +41,72 @@ uint64_t cloud_ec_shared(uint64_t handle,const uint8_t *peer,size_t n,uint8_t *o
     EC_POINT_free(point);
     return ok;
 }
+// One converter per take. Retain the callback's PCM until the next callback.
+enum { frameSamples=320, packetCapacity=1500 };
+typedef struct {
+    AudioConverterRef converter;
+    int16_t pcm[frameSamples];
+} CloudOpus;
+
+typedef struct {
+    CloudOpus *encoder;
+    const float *samples;
+    UInt32 length, offset;
+} OpusInput;
+
+static OSStatus feedOpus(AudioConverterRef converter, UInt32 *count, AudioBufferList *data,
+                         AudioStreamPacketDescription **desc, void *context) {
+    (void)converter;
+    (void)desc;
+    OpusInput *src=context;
+    UInt32 frames=MIN(*count,frameSamples-src->offset);
+    *count=frames;
+    if (!frames) return kAudio_ParamError;
+    for (UInt32 i=0;i<frames;i++) {
+        UInt32 pos=src->offset+i;
+        float x=pos<src->length ? src->samples[pos] : 0;
+        src->encoder->pcm[i]=isfinite(x) ? (int16_t)fminf(32767,fmaxf(-32768,x*32768)) : 0;
+    }
+    src->offset+=frames;
+    data->mNumberBuffers=1;
+    data->mBuffers[0]=(AudioBuffer){1,frames*2,src->encoder->pcm};
+    return noErr;
+}
+
 uint64_t cloud_encoder(void) {
-    int error=0;
-    OpusEncoder *enc=opus_encoder_create(16000,1,OPUS_APPLICATION_AUDIO,&error);
-    if (!enc || error || opus_encoder_ctl(enc,OPUS_SET_BITRATE(64000)) ||
-        opus_encoder_ctl(enc,OPUS_SET_COMPLEXITY(10)) || opus_encoder_ctl(enc,OPUS_SET_SIGNAL(OPUS_SIGNAL_VOICE)) ||
-        opus_encoder_ctl(enc,OPUS_SET_BANDWIDTH(OPUS_BANDWIDTH_WIDEBAND)) ||
-        opus_encoder_ctl(enc,OPUS_SET_VBR(1)) || opus_encoder_ctl(enc,OPUS_SET_VBR_CONSTRAINT(1)) ||
-        opus_encoder_ctl(enc,OPUS_SET_DTX(0)) || opus_encoder_ctl(enc,OPUS_SET_INBAND_FEC(0)) ||
-        opus_encoder_ctl(enc,OPUS_SET_PACKET_LOSS_PERC(0)) || opus_encoder_ctl(enc,OPUS_SET_LSB_DEPTH(24))) {
-        if (enc) opus_encoder_destroy(enc);
+    AudioStreamBasicDescription in={16000,kAudioFormatLinearPCM,
+        kAudioFormatFlagIsSignedInteger|kAudioFormatFlagIsPacked,2,1,2,1,16,0};
+    AudioStreamBasicDescription out={.mFormatID=kAudioFormatOpus,.mSampleRate=16000,
+        .mChannelsPerFrame=1,.mFramesPerPacket=frameSamples};
+    CloudOpus *enc=calloc(1,sizeof(*enc));
+    if (!enc) return 0;
+    UInt32 bitrate=64000;
+    if (AudioConverterNew(&in,&out,&enc->converter)!=noErr ||
+        AudioConverterSetProperty(enc->converter,kAudioConverterEncodeBitRate,sizeof bitrate,&bitrate)!=noErr) {
+        if (enc->converter) AudioConverterDispose(enc->converter);
+        free(enc);
         return 0;
     }
     return (uintptr_t)enc;
 }
-void cloud_encoder_free(uint64_t h) { if (h) opus_encoder_destroy((OpusEncoder *)(uintptr_t)h); }
+
+void cloud_encoder_free(uint64_t h) {
+    CloudOpus *enc=(CloudOpus *)(uintptr_t)h;
+    if (!enc) return;
+    AudioConverterDispose(enc->converter);
+    free(enc);
+}
+
 uint64_t cloud_encode(uint64_t h,const float *input,size_t n,uint8_t *out,size_t cap) {
-    if (!h || !n || n>320 || cap<1500) return 0;
-    int16_t pcm[320]={0};
-    for (size_t i=0;i<n;i++) if (isfinite(input[i]))
-        pcm[i]=(int16_t)fminf(32767,fmaxf(-32768,input[i]*32768));
-    int len=opus_encode((OpusEncoder *)(uintptr_t)h,pcm,320,out,1500);
-    return len>0 ? len : 0;
+    if (!h || !input || !n || n>frameSamples || !out || cap<packetCapacity) return 0;
+    OpusInput src={(CloudOpus *)(uintptr_t)h,input,(UInt32)n,0};
+    AudioBufferList buffers={1,{{1,packetCapacity,out}}};
+    AudioStreamPacketDescription packet={0};
+    UInt32 count=1;
+    OSStatus rc=AudioConverterFillComplexBuffer(src.encoder->converter,feedOpus,&src,&count,&buffers,&packet);
+    if (rc || count!=1 || src.offset!=frameSamples || packet.mStartOffset!=0 ||
+        packet.mDataByteSize>packetCapacity || packet.mDataByteSize!=buffers.mBuffers[0].mDataByteSize) return 0;
+    return packet.mDataByteSize;
 }
 
 @interface CloudSocket : NSObject <NSURLSessionWebSocketDelegate>

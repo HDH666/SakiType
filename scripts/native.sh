@@ -1,22 +1,18 @@
 #!/bin/bash
-# Only static archives go into the final link. Avoid a Homebrew runtime dependency.
+# Only libcrypto is external. AudioToolbox supplies Opus on macOS.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 vendor=libs/hex_host/vendor
+root=${OPENSSL_PREFIX:-/opt/homebrew/opt/openssl@3}
+if [[ ! -r "$root/lib/libcrypto.a" || ! -r "$root/include/openssl/ec.h" || ! -r "$root/LICENSE.txt" ]]; then
+    echo '缺少 OpenSSL 3 静态库、头文件或许可，可用 brew install openssl@3 安装' >&2
+    exit 1
+fi
 mkdir -p "$vendor/include"
-for package in opus openssl@3; do
-    case "$package" in
-        opus) lib=opus; headers=opus; root=${OPUS_PREFIX:-/opt/homebrew/opt/opus} ;;
-        *) lib=crypto; headers=openssl; root=${OPENSSL_PREFIX:-/opt/homebrew/opt/openssl@3} ;;
-    esac
-    if [[ ! -r "$root/lib/lib$lib.a" || ! -d "$root/include/$headers" ]]; then
-        echo "缺少 $package 静态库或头文件，可用 brew install $package 安装" >&2
-        exit 1
-    fi
-    if [[ ! -f "$vendor/lib$lib.a" || "$root/lib/lib$lib.a" -nt "$vendor/lib$lib.a" || ! -d "$vendor/include/$headers" ]]; then
-        ditto "$root/include/$headers" "$vendor/include/$headers"
-        cp "$root/lib/lib$lib.a" "$vendor/lib$lib.a"
-    fi
-done
-cp "${OPUS_PREFIX:-/opt/homebrew/opt/opus}/COPYING" "$vendor/Opus-LICENSE"
-cp "${OPENSSL_PREFIX:-/opt/homebrew/opt/openssl@3}/LICENSE.txt" "$vendor/OpenSSL-LICENSE"
+if [[ ! -f "$vendor/libcrypto.a" || "$root/lib/libcrypto.a" -nt "$vendor/libcrypto.a" ||
+      ! -f "$vendor/include/openssl/ec.h" || ! -f "$vendor/.prefix" || "$(cat "$vendor/.prefix")" != "$root" ]]; then
+    ditto "$root/include/openssl" "$vendor/include/openssl"
+    cp "$root/lib/libcrypto.a" "$vendor/libcrypto.a"
+    printf '%s\n' "$root" > "$vendor/.prefix"
+fi
+cp "$root/LICENSE.txt" "$vendor/OpenSSL-LICENSE"

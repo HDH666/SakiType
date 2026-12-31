@@ -28,10 +28,11 @@ manual=$(sed -n '/^- (void)openInputMonitoring:/,/^}/p' libs/hex_host/mac/deskto
 test "$requests" = "$manual"
 test ! -e "$app/XPCServices"
 if grep -Eq '_SecItem(Add|Update|Delete|CopyMatching)|_OBJC_CLASS_\$_NSXPCConnection' <<<"$symbols"; then exit 1; fi
-for sym in cloud_ws_open cloud_ec_shared cloud_encoder opus_encode; do
+for sym in cloud_ws_open cloud_ec_shared cloud_encoder; do
     grep -q " T _${sym}$" <<<"$symbols"
 done
 if grep -E '(_wt_(valid|check|register|open|feed|finish|poll|close)$|__rust_|/opt/homebrew/|/usr/local/)' <<<"$symbols $deps"; then exit 1; fi
-if grep -Ei 'ggml|transcribe_shim|hex_asr_shim|CoreML.framework' <<<"$deps $symbols"; then exit 1; fi
+grep -q "_AudioConverterFillComplexBuffer" <<<"$symbols"
+if grep -Ei 'opus_encode|libopus|ggml|transcribe_shim|hex_asr_shim|CoreML.framework' <<<"$deps $symbols"; then exit 1; fi
 if find "$app" -iname '*.gguf' -o -iname '*.mlmodel*' -o -iname '*.onnx' | grep .; then exit 1; fi
 echo 'Hex Cloud 离线检查通过'

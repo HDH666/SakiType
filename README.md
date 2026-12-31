@@ -25,12 +25,12 @@
 
 公开仓库从 0.1.0 的源码快照开始。开发记录中的早期本地提交号、分支和回退包仅用于追溯原开发环境。
 
-构建需要 Xcode 命令行工具、Blood、libopus 和 OpenSSL 3。支持自定义依赖路径，详见 [Blood 迁移记录](docs/cloud/BLOOD.md)。无需 Rust、Cargo 或 Go。
+构建需要 Xcode 命令行工具、Blood 0.0.29 和 OpenSSL 3。支持自定义依赖路径，详见 [Blood 迁移记录](docs/cloud/BLOOD.md)。无需 Rust、Cargo 或 Go。
 
 先读 [开发规范](AGENTS.md) 和 [开发手册](docs/cloud/DEVELOPMENT.md)。需求、里程碑、验收证据分别见 [PRD](docs/cloud/PRD.md)、[计划](PLAN.md)、[验收表](docs/cloud/QA.md)。[上游跟踪](UPSTREAM.md)记录云端识别模块、Blood Hex 和 Blood 的版本差异。
 
 ```sh
-brew install opus openssl@3
+brew install openssl@3
 bash scripts/install-toolchain.sh
 bash scripts/bootstrap.sh
 bash scripts/test.sh

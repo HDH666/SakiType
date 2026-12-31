@@ -1,6 +1,6 @@
 # 云端识别客户端 Blood 迁移
 
-基线为构建 9，提交 `2c97425`。目标是业务代码全用 Blood。平台网络由 Foundation 负责，Opus 和密码操作复用成熟的本地库。没有子进程、后台服务或新设置。
+基线为构建 9，提交 `2c97425`。目标是业务代码全用 Blood。平台网络由 Foundation 负责，Opus 由系统 AudioToolbox 编码，密码操作复用成熟的本地库。没有子进程、后台服务或新设置。
 
 ## 验收顺序
 
@@ -21,14 +21,14 @@
 | `libs/voice/protocol.blood` | Protobuf 字段存在性、签名字段顺序、响应头与错误码 |
 | `libs/voice/session.blood` | 请求匹配、刷新、预览、润色、最终结果和超时 |
 | `cmd/hex/client.blood` | 只在此处装配真实服务，接入 16 kHz PCM、编码、压缩、加密、连接和资源回收 |
-| `libs/hex_host/mac/voice_io.m` | Foundation WebSocket、系统随机源、CommonCrypto、OpenSSL 密钥协商和 libopus |
+| `libs/hex_host/mac/voice_io.m` | Foundation WebSocket、系统随机源、CommonCrypto、OpenSSL 密钥协商和 AudioToolbox Opus |
 | `libs/hex_host/mac/desktop.m` | 设置页、授权、文件读写、检查结果呈现和粘贴 |
 
 构建使用仓库固定的 Blood 0.0.29 和同一提交的 proto、snappy。保留原 AppKit 宿主。业务和协议用 Blood 编写，应用中仍包含原生系统接口与静态库。TLS 和证书验证交由 Foundation。OpenSSL 只静态链接 libcrypto。
 
 ## 编译和打包
 
-执行 [开发手册](DEVELOPMENT.md) 的初始化与验证命令。默认查找 `/opt/homebrew/opt/opus` 与 `/opt/homebrew/opt/openssl@3`。自定义安装使用 `OPUS_PREFIX` 和 `OPENSSL_PREFIX` 指向包含 include 与 lib 的安装目录，同时需要各自的 COPYING 和 LICENSE.txt。静态库必须支持 arm64 且提供 secp128r1。构建脚本不安装依赖。依赖更新时重新构建并复验。
+执行 [开发手册](DEVELOPMENT.md) 的初始化与验证命令。默认查找 `/opt/homebrew/opt/openssl@3`。自定义安装可用 `OPENSSL_PREFIX` 指向包含 include、lib 和 LICENSE.txt 的安装目录。静态库必须支持 arm64 且提供 secp128r1。构建脚本不安装依赖。依赖更新时重新构建并复验。
 
 - `scripts/native.sh` 在忽略目录准备头文件、静态库和授权声明。安装包不需要运行 Homebrew。
 - `scripts/test.sh` 验证新符号、禁止旧桥接和外部 Homebrew 动态链接。测试产物在 `.build/test`。
@@ -45,3 +45,9 @@
 构建 9 的临时副本用合成身份、固定时间和固定随机标识，生成校时、握手、注册和听写四个完整报文的 SHA-256。构建 10 的测试用相同输入和独立的 Blood 实现比较摘要。另有三种 AES 密钥长度的旧版向量。测试中模拟对端使用临时密钥和合成 PCM，检查注册确认、音频帧、压缩、刷新以及最终结果。
 
 这些测试覆盖桌面端需要的行为，未逐个移植旧库对 Tokio、独立取消句柄和整段转写 API 的内部测试。线上 WSS、云端识别服务兼容性、识别质量、真实键盘和粘贴、长录音下的延迟与 CPU 占用仍需实测。失败时先确认本地签名与权限，再通过设置中的测试连接检查服务，避免删除配置。
+
+## 构建 16 的音频编码
+
+使用 macOS AudioToolbox 的 AudioConverter，每次听写创建一个 Opus 编码器。输入为 16 kHz 单声道 PCM，每个包 320 个采样点，目标码率 64 kbps。Blood 仍负责分帧、控制发送时机及封装原始包，结束时最后一个短帧在宿主补零。系统决定具体编码参数，编码结果无需与旧版逐字节相同。转换器无法建立或未完整消耗一帧时按失败处理。
+
+构建只需额外准备 OpenSSL 3 的 libcrypto。现有服务的密钥协商使用 secp128r1，Blood 0.0.29 公开的签名接口无法直接替换此操作。TLS 继续由 URLSession 提供。若需回退编码器，可在本地还原本次音频变更，保留 0.0.29 工具链。

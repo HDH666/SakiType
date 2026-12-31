@@ -1,6 +1,6 @@
 # 开发手册
 
-首版目标为 Apple silicon macOS 15+。安装 Xcode Command Line Tools 和 Homebrew 的 opus、openssl@3。Blood 固定 0.0.29，官方包由安装脚本校验摘要。构建只读取本机的头文件和静态库。
+首版目标为 Apple silicon macOS 15+。安装 Xcode Command Line Tools 和 Homebrew 的 openssl@3。Blood 固定 0.0.29，官方包由安装脚本校验摘要。构建只读取本机的头文件和静态库。
 
 ## 工作方式
 
@@ -22,7 +22,7 @@ BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 test libs/voice/*_tests.blood cmd/
 ## 开发环境
 
 ```sh
-brew install opus openssl@3
+brew install openssl@3
 bash scripts/install-toolchain.sh
 bash scripts/bootstrap.sh
 bash scripts/native.sh
