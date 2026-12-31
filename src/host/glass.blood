@@ -1,0 +1,66 @@
+namespace hex
+
+/// Deterministic display identifier so secondary/tertiary monitors never collide on ID `2`.
+@budget(max_heap_allocs: 0)
+priv fn derive_display_id(d: ui.DisplayMetrics, fx: f32, fy: f32, fw: f32, fh: f32) -> u32 {
+    if d.is_primary() { return 1u32 }
+    let by = std.f32.to_bits(fy).to_u64()
+    let h0 = std.f32.to_bits(fx).to_u64() ^ (((by << 1) | (by >> 31)) & 0xffff_ffffu64)
+    let h1 = std.f32.to_bits(fw).to_u64() ^ ((std.f32.to_bits(fh).to_u64() << 2) & 0xffff_ffffu64)
+    let raw = (((h0 ^ ((h1 * 2654435761u64) & 0xffff_ffffu64)) & 0xffff_ffffu64).to_u32()) | 2u32
+    if raw == 1u32 { 2u32 } else { raw }
+}
+
+/// Converts upstream `pkg/ui`'s 64-byte SIMD `DisplayMetrics` into global top-left y-down
+/// `hex.DisplayMetrics`. For AppKit bottom-left y-up coordinates, `primary_top_y` is the primary
+/// screen's top edge (`primary.frame.y + primary.frame.h`; pass `d.frame.y + d.frame.h` when only
+/// the active display is known — `hex_origin_to_panel_y` cancels `hd.frame_y` exactly either way).
+@budget(max_heap_allocs: 0)
+priv fn ui_display_to_hex(d: ui.DisplayMetrics, primary_top_y: f32) -> DisplayMetrics {
+    let f = std.simd.f32x4.to_array(d.frame)
+    let v = std.simd.f32x4.to_array(d.visible)
+    let ins = std.simd.f32x4.to_array(d.safe_insets)
+    let (fy, vy): (f32, f32) = if d.top_left_origin() {
+        (f[1], v[1])
+    } else {
+        (primary_top_y - (f[1] + f[3]), primary_top_y - (v[1] + v[3]))
+    }
+    DisplayMetrics {
+        frame_x: f[0],
+        frame_y: fy,
+        frame_w: f[2],
+        frame_h: f[3],
+        vis_x: v[0],
+        vis_y: vy,
+        vis_w: v[2],
+        vis_h: v[3],
+        safe_top: ins[1],
+        safe_bottom: ins[3],
+        aux_top_left_w: d.aux_top_left_w,
+        aux_top_right_w: d.aux_top_right_w,
+        scale: if d.scale > 0.0 { d.scale } else { 2.0 },
+        display_id: derive_display_id(d, f[0], f[1], f[2], f[3]),
+    }
+}
+
+/// Converts a top-left y-down `HudOrigin.y` on display `(d, hd)` back to native panel-origin Y
+/// (AppKit bottom-left y-up on macOS, unchanged y-down on top-left hosts). Exact for vertically
+/// stacked and negative-origin secondary monitors because `orig_y - hd.frame_y` is display-local.
+@budget(max_heap_allocs: 0)
+priv fn hex_origin_to_panel_y(d: ui.DisplayMetrics, hd: DisplayMetrics, orig_y: f32, pill_h: f32) -> f32 {
+    if d.top_left_origin() {
+        orig_y
+    } else {
+        let f = std.simd.f32x4.to_array(d.frame)
+        let local_top_y = orig_y - hd.frame_y
+        (f[1] + f[3]) - (local_top_y + pill_h)
+    }
+}
+
+priv fn host_glass(r: ui.Rect, alpha: f32) -> u64 needs { hex_host.Desktop } {
+    hex_host.Desktop.glass(r.x, r.y, r.w, r.h, alpha)
+}
+
+priv fn host_alpha(alpha: f32) needs { hex_host.Desktop } {
+    let _ = hex_host.Desktop.alpha(alpha)
+}

@@ -1,0 +1,77 @@
+namespace hex_dsp
+
+priv fn push_ascii(mut b: Vec<u8>, s: str) {
+    for i in 0..s.len() { b.push(s.byte(i)) }
+}
+
+priv fn bytes_eq_str(buf: [u8], len: u64, lit: str) -> bool {
+    if len != lit.len() || len > buf.len() { return false }
+    for i in 0..len { if buf[i] != lit.byte(i) { return false } }
+    true
+}
+
+test "text pipeline: normalize_ws, flatten, utf8 truncate, continuation & word-bound replace" {
+    let ok = provide { Arena } {
+        let out: [u8] = std.slice.new<u8>(128, 0u8)
+        let raw = std.bytes.of_str("  hello   \t world  \n  line   two  ")
+        let n1 = text_normalize_ws(raw.view_of(), mut out)
+        let c1 = bytes_eq_str(out, n1, "hello world\nline two")
+
+        let n2 = text_flatten_line(raw.view_of(), mut out)
+        let c2 = bytes_eq_str(out, n2, "hello world line two")
+
+        // Truncate inside 2-byte UTF-8 'é' (0xC3 0xA9): "café latte" -> cap 7 => "caf…" (6 bytes)
+        let cafe: Vec<u8> = ['c', 'a', 'f', 0xC3u8, 0xA9u8, ' ', 'l', 'a', 't', 't', 'e']
+        let n3 = text_truncate_ellipsis(cafe.view_of(), 7, mut out)
+        let c3 = n3 == 6 && out[0] == 'c' && out[1] == 'a' && out[2] == 'f'
+            && out[3] == 0xE2u8 && out[4] == 0x80u8 && out[5] == 0xA6u8
+
+        // Continuation: sentence end before closing quote capitalizes next word
+        let p1 = std.bytes.of_str("She said \"hello.\"")
+        let x1 = std.bytes.of_str("then left")
+        let j1 = text_continuation_join(p1.view_of(), x1.view_of(), mut out)
+        let c4 = j1 == 10 && bytes_eq_str(out, 10, " Then left")
+
+        // Continuation: comma lowercases ordinary word, preserves "I" and "API"
+        let p2 = std.bytes.of_str("Wait,")
+        let x2 = std.bytes.of_str("Please")
+        let j2 = text_continuation_join(p2.view_of(), x2.view_of(), mut out)
+        let c5 = j2 == 7 && bytes_eq_str(out, 7, " please")
+
+        let x3 = std.bytes.of_str("API works")
+        let j3 = text_continuation_join(p2.view_of(), x3.view_of(), mut out)
+        let c6 = j3 == 10 && bytes_eq_str(out, 10, " API works")
+
+        let x4 = std.bytes.of_str("I agree")
+        let j4 = text_continuation_join(p2.view_of(), x4.view_of(), mut out)
+        let c7 = j4 == 8 && bytes_eq_str(out, 8, " I agree")
+
+        // Whole-word replace: "caf" must NOT match inside "café"
+        let find = std.bytes.of_str("caf")
+        let repl = std.bytes.of_str("BAR")
+        let r1 = text_replace_literal(cafe.view_of(), find.view_of(), repl.view_of(), true, mut out)
+        let c8 = r1 == 11 && out[0] == 'c' && out[3] == 0xC3u8
+
+        let sent = std.bytes.of_str("open code and OpenCode")
+        let f2 = std.bytes.of_str("open code")
+        let rp2 = std.bytes.of_str("OpenCode")
+        let r2 = text_replace_literal(sent.view_of(), f2.view_of(), rp2.view_of(), true, mut out)
+        let c9 = r2 == 21 && bytes_eq_str(out, 21, "OpenCode and OpenCode")
+
+        c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9
+    }
+    assert ok
+}
+
+test "text_continuation_join handles trailing and newline-only prev" {
+    let next = std.bytes.of_str("hello")
+    let out_b: [u8; 32] = [0u8; 32]
+    let p1 = std.bytes.of_str("first line\n")
+    assert text_continuation_join(p1.view_of(), next.view_of(), mut out_b) == 5 && out_b[0] == 'H'
+    let p2 = std.bytes.of_str("\n")
+    assert text_continuation_join(p2.view_of(), next.view_of(), mut out_b) == 5 && out_b[0] == 'H'
+    let p3 = std.bytes.of_str("  \r\n  ")
+    assert text_continuation_join(p3.view_of(), next.view_of(), mut out_b) == 5 && out_b[0] == 'H'
+    let p4 = std.bytes.of_str("   ")
+    assert text_continuation_join(p4.view_of(), next.view_of(), mut out_b) == 5 && out_b[0] == 'h'
+}

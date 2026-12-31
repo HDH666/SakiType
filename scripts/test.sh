@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+bash scripts/native.sh
+export BLOOD_TOOLCHAIN=local MACOSX_DEPLOYMENT_TARGET=15.0
+if [[ ! -x .toolchain/blood-0.0.28 || ! -d pkg/ui || ! -f pkg/snappy/package.blood || ! -f pkg/proto/package.blood ]]; then bash scripts/bootstrap.sh; fi
+mkdir -p .build
+clang -Wall -Wextra -Werror tests/access.c -o .build/access-tests
+.build/access-tests
+clang -Wall -Wextra -Werror -fobjc-arc tests/voice_config.m -framework Foundation -o .build/voice-config-tests
+.build/voice-config-tests
+clang -Wall -Wextra -Werror -fobjc-arc -Ilibs/hex_host/vendor/include -fsyntax-only libs/hex_host/mac/*.m
+.toolchain/blood-0.0.28 check
+HEX_CLOUD_TEST_BUILD=1 scripts/build.sh
+.toolchain/blood-0.0.28 test libs/voice/*_tests.blood cmd/hex/*_tests.blood libs/hex_dsp/*_tests.blood src/hud/*_tests.blood src/dictation_tests.blood
+app='.build/test/Hex Cloud.app/Contents'
+bin="$app/MacOS/hex-cloud"
+test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.hexcloud.dictation
+symbols=$(nm "$bin")
+deps=$(otool -L "$bin")
+# Keep the system prompt confined to the user-initiated recovery action.
+requests=$(grep -h 'CGRequestListenEventAccess(' libs/hex_host/mac/*.{m,h})
+manual=$(sed -n '/^- (void)openInputMonitoring:/,/^}/p' libs/hex_host/mac/desktop.m | grep 'CGRequestListenEventAccess(')
+test "$requests" = "$manual"
+test ! -e "$app/XPCServices"
+if grep -Eq '_SecItem(Add|Update|Delete|CopyMatching)|_OBJC_CLASS_\$_NSXPCConnection' <<<"$symbols"; then exit 1; fi
+for sym in cloud_ws_open cloud_ec_shared cloud_encoder opus_encode; do
+    grep -q " T _${sym}$" <<<"$symbols"
+done
+if grep -E '(_wt_(valid|check|register|open|feed|finish|poll|close)$|__rust_|/opt/homebrew/|/usr/local/)' <<<"$symbols $deps"; then exit 1; fi
+if grep -Ei 'ggml|transcribe_shim|hex_asr_shim|CoreML.framework' <<<"$deps $symbols"; then exit 1; fi
+if find "$app" -iname '*.gguf' -o -iname '*.mlmodel*' -o -iname '*.onnx' | grep .; then exit 1; fi
+echo 'Hex Cloud 离线检查通过'

@@ -1,0 +1,22 @@
+namespace hex
+
+test "云听写字幕保留完整的中文尾字" {
+    assert format_live_line("一二三四五六七八", 13) == "…六七八"
+    assert format_live_line("你好 Hex", 56) == "你好 Hex"
+    assert format_live_line("你好\nHex", 56) == "你好 Hex"
+}
+
+test "中文字符按全宽估算，预览不超过浮窗边界" {
+    assert approx_text_w("中文", 12.0) == 24.0
+    assert hud_toast_width("中英混合 Hex Cloud", 100.0) <= 76.0
+}
+
+test "听写浮窗可以从录音切到等待再隐藏" {
+    let s = DotScope.new(ScopeTuning.default())
+    for _ in 0..60 { let _ = s.step(0.016, .Listening, 0.5) }
+    assert s.opacity > 0.9
+    for _ in 0..60 { let _ = s.step(0.016, .Processing, 0.0) }
+    assert s.mode is .Processing
+    for _ in 0..120 { let _ = s.step(0.016, .Hidden, 0.0) }
+    assert s.opacity < 0.005
+}

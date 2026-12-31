@@ -1,0 +1,182 @@
+namespace hex
+
+priv const HUD_WIN_W: u32 = 588u32
+priv const HUD_WIN_H: u32 = 120u32
+priv const HUD_WING: f32 = 34.0
+
+pub struct CloudHud {
+    priv follow: HudScreenFollow = HudScreenFollow {}
+    priv above: bool = true
+    priv inset: f32 = HUD_PILL_EDGE_INSET_PT
+    priv scale: f32 = 2.0
+    priv cap: LiveCaptionState = LiveCaptionState {}
+    priv orbit: WrapOrbit = WrapOrbit {}
+    priv optic_v: f32 = 0.0
+    priv fast: f32 = 0.0
+    priv slow: f32 = 0.0
+    priv shader_ready: bool = false
+    priv generation: f32 = -1.0
+    priv error: bool = false
+    priv panel: ui.Window
+    priv scope: DotScope
+    priv visible: bool = false
+    priv bytes: Vec<u8> = []
+    priv last_ns: u64 = 0
+}
+
+pub fn CloudHud.open(resources: [u8]) -> CloudHud needs { ui.WindowHost, std.sys.Fs } {
+    let panel = ui.Window.open(HUD_WIN_W.to_f32(), HUD_WIN_H.to_f32(), "Hex Cloud HUD", ui.tokens.Theme.Dark,
+        ui.SurfaceMode.OverlayHud { start_hidden: true, ignores_mouse: true })
+    let dir = slice_to_str_or(resources, resources.len(), "")
+    if hs_build_hud_library_msl("${dir}/hex_hud.metal", dir) is .Some(shader) {
+        let bytes = std.bytes.of_str(shader)
+        let _ = panel.reload_shaders(bytes.view_of())
+    }
+    CloudHud { panel: move panel, scope: DotScope.new(ScopeTuning.default()) }
+}
+
+pub fn CloudHud.paint(mut hud: CloudHud, now: u64, info: [f32], caption: [u8]) needs { ui.WindowHost, hex_host.Desktop } {
+    let mode = if info[0] == 1.0 { HudMode.Listening }
+        else if info[0] == 2.0 { HudMode.Processing }
+        else if info[0] == 3.0 { HudMode.Error }
+        else { HudMode.Hidden }
+    if mode is .Hidden && !hud.visible { return }
+    let reveal = !hud.visible || info[2] != hud.generation
+    if reveal || hud.follow.due(now) { hud.place(now, reveal) }
+    if reveal {
+        hud.generation = info[2]
+        hud.cap.clear()
+        hud.orbit.launch()
+    }
+    if !hud.shader_ready {
+        let msg: [u8; 1] = [0; 1]
+        hud.shader_ready = hud.panel.shader_reload_status(mut msg).state == ui.SHADER_RELOAD_OK
+    }
+    let dt = if hud.last_ns == 0 { 0.016f32 }
+        else { hex_dsp.f32_clamp((now - hud.last_ns).to_f32() * 1.0e-9, 0.001, 0.05) }
+    hud.last_ns = now
+    let _ = hud.scope.step(dt, mode, info[1])
+    if !(mode is .Hidden) { hud.error = mode is .Error }
+    let want_cap = caption.len() > 0
+    let pose = hud.scope.motion_pose()
+    let hold = mode is .Hidden && !hud.error && pose.afterglow <= 0.004 && hud_window_alpha(pose) > 0.004
+    if !hold { let _ = hud.scope.step_caption(dt, want_cap) }
+    if mode is .Hidden && hud.scope.opacity < 0.005 {
+        hud.panel.set_visible(false)
+        hud.cap.clear()
+        hud.visible = false
+        hud.last_ns = 0
+        return
+    }
+    let line = slice_to_str_or(caption, caption.len(), "")
+    let sync = false
+    if hud.error {
+        sync = host_glass(ui.Rect.new(0.0, 0.0, 0.0, 0.0), 0.0) == 2
+        let surface = if hud.above { PillSurface.OverlayCaptionAbove } else { PillSurface.OverlayCaptionBelow }
+        build_single_pill_frame(mut hud.panel.core.fb, mut hud.bytes, hud.scope, .HexPearl,
+            588.0, 120.0, hud.scale, surface, line)
+    } else {
+        if want_cap { hud.cap.set_text_measured(hud.panel.host_handle(), line) }
+        let _ = hud.cap.step(dt, LIVE_WORDS_DEFAULT_WIDTH.to_f32())
+        let (lv, _) = live_voice_reactivity(hud.scope.t0.glow_fast, hud.scope.v0.level)
+        hud.optic_v = step_optic_voice(hud.optic_v, lv, dt)
+        let pulse = step_optic_syllable(mut hud.fast, mut hud.slow, lv, dt)
+        hud.orbit.step_words(dt, hud.scope.input_level, hud.cap.words.len() > 0 && hud.scope.caption_alpha > 0.05)
+        let half_h = hud.scope.tuning.height_pt * 0.5
+        let cy = if hud.above { 120.0 - hud.inset - half_h + pose.dy } else { HUD_PILL_EDGE_INSET_PT + half_h - pose.dy }
+        sync = paint_words(mut hud.panel.core.fb, mut hud.bytes, hud.scope, pose, hud.cap,
+            want_cap, cy, hud.orbit, hud.optic_v, pulse, hud.shader_ready)
+    }
+    host_alpha(hud_window_alpha(pose))
+    if !hud.visible {
+        hud.panel.set_visible(true)
+        hud.visible = true
+    }
+    if sync {
+        let _ = hud.panel.flush_sync(hud.bytes.view_of(), ui.engine.FrameKind.Paint, true)
+    } else {
+        let _ = hud.panel.flush(hud.bytes.view_of(), ui.engine.FrameKind.Paint, true)
+    }
+}
+
+priv fn CloudHud.place(mut hud: CloudHud, now: u64, immediate: bool) needs { ui.WindowHost } {
+    let .Some(dm) = hud.panel.display_at_pointer() else {
+        hud.follow.defer_poll(now)
+        return
+    }
+    let f = std.simd.f32x4.to_array(dm.frame)
+    let hd = ui_display_to_hex(dm, f[1] + f[3])
+    let pl = resolve_hud_placement(hd, .None, 588.0, 120.0, 0.0, HUD_BOTTOM_GAP_DEFAULT.to_f32(), hud.scope.tuning.height_pt)
+    let y = hex_origin_to_panel_y(dm, hd, pl.origin.y, 120.0)
+    if immediate || hud.follow.observe(hd.display_id, pl.origin.x, y, pl.scale, now) {
+        if hud.panel.set_panel_origin(pl.origin.x, y) {
+            hud.follow.note_placed(hd.display_id, pl.origin.x, y, pl.scale, now)
+            hud.above = pl.caption_above
+            hud.inset = pl.pill_bottom_inset_pt
+            hud.scale = pl.scale
+        } else {
+            hud.follow.defer_poll(now)
+        }
+    }
+}
+
+pub fn CloudHud.close(mut hud: CloudHud) needs { ui.WindowHost } {
+    hud.panel.close()
+}
+
+pub fn CloudHud.poll(hud: CloudHud, fast: bool) -> u64 needs { ui.WindowHost } {
+    let empty = ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0i32, b: 0i32, t_ns: 0u64 }
+    let events: [ui.engine.HostEvent; 32] = [empty; 32]
+    let n = hud.panel.poll(if fast || hud.visible { 8 } else { 200 }, mut events)
+    for i in 0..n {
+        if events[i].kind == ui.engine.EV_QUIT { return 9 }
+        if events[i].kind == ui.EV_REOPEN { return 5 }
+    }
+    0
+}
+
+priv fn paint_words(
+    mut fb: ui.engine.FrameBuffers, mut tb: Vec<u8>, scope: DotScope, pose: HudMotionPose,
+    cap: LiveCaptionState, want_cap: bool, bottom_cy: f32, wo: WrapOrbit,
+    optic_v: f32, optic_p: f32, shader_ready: bool,
+) -> bool needs { hex_host.Desktop } {
+    let w = HUD_WIN_W.to_f32()
+    let h = HUD_WIN_H.to_f32()
+    let full = ui.Rect.new(0.0, 0.0, w, h)
+    let pal = Palette.dark()
+    // WindowServer multiplies the whole panel once by NSWindow.alphaValue (`hud_window_alpha`),
+    // so internal glass/rim/text alphas omit `pose.op` whenever afterglow is inactive (no op^2 fade).
+    let whole_win = pose.afterglow <= 0.004
+    let eff_op = if whole_win { 1.0 } else { pose.op }
+    let pill_a = ui.clamp01(eff_op * pose.fill_k * (1.0 - 0.55 * pose.soft_k))
+    let raw_cap_a = if whole_win { scope.caption_alpha } else { scope.caption_alpha * scope.opacity }
+    let show_words = !(scope.mode is .Error) && cap.words.len() > 0 && raw_cap_a > 0.01
+    let cap_a = if show_words { ui.clamp01(raw_cap_a) } else { 0.0 }
+    let cphase = if !want_cap { CaptionPhase.Finishing } else if scope.caption_alpha < 0.96 { CaptionPhase.Entering } else { CaptionPhase.Active }
+    fb.clear()
+    tb.clear()
+    let base_full = unified_orb_capsule_rect(cap, w * 0.5, bottom_cy, w, HudMotionPose {})
+    let glass_pose = unified_glass_pose(scope.mode, base_full.w, pose)
+    let uni = unified_orb_capsule_rect(cap, w * 0.5, bottom_cy, w, glass_pose)
+    let (raw_body, onset, ang) = wo.glass_terms(uni, optic_v, optic_p)
+    let body = if scope.mode is .Processing {
+        let ramp = smoothstep_f32(0.0, 0.14, scope.elapsed_s)
+        let breath = (0.20 + 0.16 * (0.5 + 0.5 * std.f32.sin(scope.elapsed_s * 5.0))) * ramp
+        hex_dsp.f32_max(raw_body, breath)
+    } else {
+        raw_body
+    }
+    let slot_rc = host_glass(uni, pill_a)
+    if slot_rc == 0u64 {
+        fb.quads.push(ui.engine.quad(uni, full, ui.engine.QUAD_RECT, ui.engine.QUAD_SQUIRCLE, uni.h * 0.5, 0.0,
+            color_with_alpha(pal.pill_fill, 0.84), ui.Color.clear(), 8.0, 2.5, 0.34, pill_a))
+    }
+    if shader_ready {
+        let rim = glass_material_orb(uni, full, LiveWordsRim.default().material(), body, onset, ang, wo.dock_t, 1.0, pill_a, pal)
+        fb.quads.push(rim)
+    }
+    if show_words {
+        draw_live_words_in_lane(mut fb, mut tb, cap, uni, cap_a, cphase, pal, 6, LIVE_CAP_PAD_X, 0.0)
+    }
+    slot_rc == 2u64
+}

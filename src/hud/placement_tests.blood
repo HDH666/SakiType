@@ -1,0 +1,316 @@
+/// Pure-Blood unit tests for `HudScreenFollow`, `resolve_hud_placement`, and multi-monitor IDs.
+namespace hex
+
+priv fn test_ui_display(fx: f32, fy: f32, fw: f32, fh: f32, scale: f32, flags: u32) -> ui.DisplayMetrics {
+    ui.DisplayMetrics {
+        frame: std.simd.f32x4.from_array([fx, fy, fw, fh]),
+        visible: std.simd.f32x4.from_array([fx, fy, fw, fh - 25.0]),
+        safe_insets: std.simd.f32x4.from_array([0.0, 0.0, 0.0, 0.0]),
+        aux_top_left_w: 0.0,
+        aux_top_right_w: 0.0,
+        scale,
+        flags,
+    }
+}
+
+priv fn test_notched_display() -> DisplayMetrics {
+    DisplayMetrics {
+        frame_x: 0.0,
+        frame_y: 0.0,
+        frame_w: 1512.0,
+        frame_h: 982.0,
+        vis_x: 0.0,
+        vis_y: 38.0,
+        vis_w: 1512.0,
+        vis_h: 900.0,
+        safe_top: 32.0,
+        safe_bottom: 0.0,
+        aux_top_left_w: 660.0,
+        aux_top_right_w: 660.0,
+        scale: 2.0,
+        display_id: 1u32,
+    }
+}
+
+priv fn test_external_display() -> DisplayMetrics {
+    DisplayMetrics {
+        frame_x: 1512.0,
+        frame_y: 0.0,
+        frame_w: 2560.0,
+        frame_h: 1440.0,
+        vis_x: 1512.0,
+        vis_y: 25.0,
+        vis_w: 2560.0,
+        vis_h: 1415.0,
+        safe_top: 0.0,
+        safe_bottom: 0.0,
+        aux_top_left_w: 0.0,
+        aux_top_right_w: 0.0,
+        scale: 1.0,
+        display_id: 42u32,
+    }
+}
+
+@budget(max_heap_allocs: 0)
+priv fn run_follow_zero_alloc_check() -> bool {
+    let f = HudScreenFollow {}
+    let initial = f.observe(1u32, 462.0, 12.0, 2.0, 0)
+    f.note_placed(1u32, 462.0, 12.0, 2.0, 0)
+    let steady = f.observe(1u32, 462.0, 12.0, 2.0, HUD_FOLLOW_POLL_NS)
+    let cross = f.observe(2u32, 2000.0, 12.0, 1.0, 2 * HUD_FOLLOW_POLL_NS)
+    let ready = f.observe(2u32, 2000.0, 12.0, 1.0, 2 * HUD_FOLLOW_POLL_NS + HUD_FOLLOW_DWELL_NS)
+    initial && !steady && !cross && ready
+}
+
+test "HudScreenFollow: initial placement, now_ns=0, and same-screen steady state" {
+    assert run_follow_zero_alloc_check()
+
+    let f = HudScreenFollow {}
+    assert f.due(0)
+    // Sentinel display_id 0 is ignored and deferred instead of spinning.
+    assert !f.observe(0u32, 100.0, 12.0, 2.0, 0)
+    assert !f.due(99_999_999)
+    assert f.due(HUD_FOLLOW_POLL_NS)
+
+    // Unplaced state snaps immediately on first valid display.
+    assert f.observe(1u32, 462.0, 12.0, 2.0, 0)
+    f.note_placed(1u32, 462.0, 12.0, 2.0, 0)
+    assert f.display_id == 1u32
+    assert !f.due(0)
+    assert !f.due(99_999_999)
+    assert f.due(100_000_000)
+
+    // Same screen, unchanged or sub-epsilon jitter -> false (no set_panel_origin).
+    assert !f.observe(1u32, 462.0, 12.0, 2.0, 100_000_000)
+    assert f.next_poll_ns == 200_000_000
+    assert !f.observe(1u32, 462.4, 12.4, 2.005, 200_000_000)
+    assert !f.differs(1u32, 462.4, 12.4, 2.005)
+}
+
+test "HudScreenFollow: cross-display dwell moves at 120 ms and updates on note_placed" {
+    let f = HudScreenFollow {}
+    f.note_placed(1u32, 462.0, 12.0, 2.0, 0)
+
+    // Cross to screen 2 at t=0 -> schedules 60 ms recheck, does not move yet.
+    assert !f.observe(2u32, 2498.0, 12.0, 1.0, 0)
+    assert f.pending_id == 2u32 && f.pending_since_ns == 0
+    assert f.next_poll_ns == 60_000_000
+
+    // Still dwelling at +60 ms and +100 ms -> schedules exact 120 ms deadline.
+    assert !f.observe(2u32, 2498.0, 12.0, 1.0, 60_000_000)
+    assert f.next_poll_ns == 120_000_000
+    assert !f.observe(2u32, 2498.0, 12.0, 1.0, 100_000_000)
+    assert f.next_poll_ns == 120_000_000
+    assert !f.observe(2u32, 2498.0, 12.0, 1.0, 119_999_999)
+
+    // Ready at +120 ms; note_placed commits screen 2 and clears pending state.
+    assert f.observe(2u32, 2498.0, 12.0, 1.0, 120_000_000)
+    f.note_placed(2u32, 2498.0, 12.0, 1.0, 120_000_000)
+    assert f.display_id == 2u32 && f.pending_id == 0u32 && f.pending_since_ns == 0
+    assert f.next_poll_ns == 220_000_000
+    assert !f.observe(2u32, 2498.0, 12.0, 1.0, 220_000_000)
+}
+
+test "HudScreenFollow: brushing a monitor seam cancels pending dwell without flicker" {
+    let f = HudScreenFollow {}
+    f.note_placed(1u32, 462.0, 12.0, 2.0, 0)
+
+    assert !f.observe(2u32, 2498.0, 12.0, 1.0, 0)
+    assert f.pending_id == 2u32
+    // Back on screen 1 at +60 ms -> clears pending dwell, never moves.
+    assert !f.observe(1u32, 462.0, 12.0, 2.0, 60_000_000)
+    assert f.pending_id == 0u32 && f.pending_since_ns == 0
+    assert f.next_poll_ns == 160_000_000
+    // Stays on screen 1 at +200 ms.
+    assert !f.observe(1u32, 462.0, 12.0, 2.0, 200_000_000)
+    // Re-entering screen 2 later must dwell a full 120 ms again.
+    assert !f.observe(2u32, 2498.0, 12.0, 1.0, 200_000_000)
+    assert !f.observe(2u32, 2498.0, 12.0, 1.0, 300_000_000)
+    assert f.observe(2u32, 2498.0, 12.0, 1.0, 320_000_000)
+}
+
+test "HudScreenFollow: crossing screen 1 -> 2 -> 3 resets dwell timer for screen 3" {
+    let f = HudScreenFollow {}
+    f.note_placed(1u32, 462.0, 12.0, 2.0, 0)
+
+    assert !f.observe(2u32, 2498.0, 12.0, 2.0, 0)
+    assert !f.observe(3u32, -1254.0, 12.0, 1.0, 80_000_000)
+    assert f.pending_id == 3u32 && f.pending_since_ns == 80_000_000
+    assert f.next_poll_ns == 140_000_000
+
+    // 140 ms is past screen 2's old deadline, but only 60 ms on screen 3.
+    assert !f.observe(3u32, -1254.0, 12.0, 1.0, 140_000_000)
+    assert f.next_poll_ns == 200_000_000
+    assert !f.observe(3u32, -1254.0, 12.0, 1.0, 199_000_000)
+    assert f.observe(3u32, -1254.0, 12.0, 1.0, 200_000_000)
+}
+
+test "HudScreenFollow: same-screen geometry/scale changes move immediately and reset clears state" {
+    let f = HudScreenFollow {}
+    f.note_placed(1u32, 462.0, 12.0, 2.0, 1_000_000_000)
+
+    // request_poll triggers immediate recheck (e.g. anchor_pref change while previewing).
+    f.request_poll()
+    assert f.due(1_000_000_000)
+
+    // Dock / visibleFrame / anchor change (|dy| >= 0.5 or |dx| >= 0.5) moves immediately.
+    assert f.observe(1u32, 462.0, 12.5, 2.0, 1_010_000_000)
+    f.note_placed(1u32, 462.0, 12.5, 2.0, 1_010_000_000)
+    assert f.observe(1u32, 461.5, 12.5, 2.0, 1_110_000_000)
+    f.note_placed(1u32, 461.5, 12.5, 2.0, 1_110_000_000)
+
+    // Backing scale change (2.0 -> 1.0) moves immediately.
+    assert f.observe(1u32, 461.5, 12.5, 1.0, 1_210_000_000)
+    f.note_placed(1u32, 461.5, 12.5, 1.0, 1_210_000_000)
+
+    // Pending dwell and tracked display are cleared by reset() on hide.
+    assert !f.observe(2u32, 2498.0, 12.0, 2.0, 1_310_000_000)
+    assert f.pending_id == 2u32
+    f.reset()
+    assert f.display_id == 0u32 && f.pending_id == 0u32 && f.pending_since_ns == 0 && f.next_poll_ns == 0
+    assert f.due(0)
+
+    // Saturating timestamp math near std.u64.MAX never traps.
+    f.note_placed(1u32, 462.0, 12.0, 2.0, std.u64.MAX - 10)
+    assert f.next_poll_ns == std.u64.MAX
+}
+
+priv fn test_pill_bottom_y(pl: HudPlacement, win_h: f32, pill_h: f32) -> f32 {
+    let base_cy = win_h - pl.pill_bottom_inset_pt - pill_h * 0.5
+    pl.origin.y + base_cy + pill_h * 0.5
+}
+
+test "resolve_hud_placement: notched <-> non-notched transitions for auto and explicit Notch" {
+    let notched = test_notched_display()
+    let ext = test_external_display()
+    let w = HUD_WIN_W.to_f32()
+    let h = HUD_WIN_H.to_f32()
+    let def_gap = HUD_BOTTOM_GAP_DEFAULT.to_f32()
+
+    // anchor_pref = .None flips Notch (caption below) <-> BottomCenter (caption above).
+    let auto_n = resolve_hud_placement(notched, .None, w, h, 0.0, def_gap, 28.0)
+    assert auto_n.anchor is .Notch && !auto_n.caption_above
+    assert auto_n.origin.y == 36.0 && auto_n.origin.has_notch == 1u32 && auto_n.scale == 2.0
+
+    let auto_e = resolve_hud_placement(ext, .None, w, h, 0.0, def_gap, 28.0)
+    assert auto_e.anchor is .BottomCenter && auto_e.caption_above
+    assert auto_e.origin.y == 1440.0 - h && auto_e.pill_bottom_inset_pt == 24.0
+    assert 1440.0 - test_pill_bottom_y(auto_e, h, 28.0) == 24.0
+    assert auto_e.origin.has_notch == 0u32 && auto_e.scale == 1.0
+
+    // anchor_pref = .Some(.Notch) sits beneath the notch, and falls back to TopCenter off-notch.
+    let pin_n = resolve_hud_placement(notched, .Some(.Notch), w, h, 0.0, def_gap, 28.0)
+    assert pin_n.anchor is .Notch && !pin_n.caption_above && pin_n.origin.y == 36.0
+
+    let pin_e = resolve_hud_placement(ext, .Some(.Notch), w, h, 0.0, def_gap, 28.0)
+    let top_e = resolve_hud_placement(ext, .Some(.TopCenter), w, h, 0.0, def_gap, 28.0)
+    assert pin_e.anchor is .TopCenter && !pin_e.caption_above
+    assert pin_e.origin.x == top_e.origin.x && pin_e.origin.y == top_e.origin.y
+    assert pin_e.origin.y == ext.vis_y + 12.0
+
+    // Auto-hidden Dock clearance does not double-charge an already-visible Dock inset (44 pt):
+    // 64 - 44 = 20 pt extra, so the pill sits 24 + 20 = 44 pt above vis_bottom (window +20 pt).
+    let vis_bot_n = notched.vis_y + notched.vis_h
+    let bot_n = resolve_hud_placement(notched, .Some(.BottomCenter), w, h, 64.0, def_gap, 28.0)
+    assert bot_n.caption_above && bot_n.origin.y == vis_bot_n - h - 20.0
+    assert bot_n.pill_bottom_inset_pt == 24.0
+    assert vis_bot_n - test_pill_bottom_y(bot_n, h, 28.0) == 44.0
+}
+
+test "resolve_hud_placement: bottom gap default 24 pt, custom 0..400, clamping, and Dock/notch bounds" {
+    assert HUD_BOTTOM_GAP_DEFAULT == 24u32 && HUD_BOTTOM_GAP_MAX == 400u32
+    assert clamp_hud_bottom_gap(0u32) == 0u32
+    assert clamp_hud_bottom_gap(400u32) == 400u32
+    assert clamp_hud_bottom_gap(999u32) == 400u32
+    assert effective_hud_bottom_gap(false, 180u32) == 24u32
+    assert effective_hud_bottom_gap(true, 180u32) == 180u32
+    assert effective_hud_bottom_gap(true, 999u32) == 400u32
+
+    let notched = test_notched_display()
+    let ext = test_external_display()
+    let w = HUD_WIN_W.to_f32()
+    let h = HUD_WIN_H.to_f32()
+    let vis_bot_n = notched.vis_y + notched.vis_h
+    let vis_bot_e = ext.vis_y + ext.vis_h
+
+    // Default 24 pt gap holds for pill heights 26, 28, and 30 (previously 12 + 24 = 36 pt).
+    let heights: [f32; 3] = [26.0, 28.0, 30.0]
+    for i in 0..3u64 {
+        let ph = heights[i]
+        let pn = resolve_hud_placement(notched, .Some(.BottomCenter), w, h, 0.0, 24.0, ph)
+        assert pn.origin.y + h == vis_bot_n && pn.pill_bottom_inset_pt == 24.0
+        assert vis_bot_n - test_pill_bottom_y(pn, h, ph) == 24.0
+        let pe = resolve_hud_placement(ext, .Some(.BottomCenter), w, h, 0.0, 24.0, ph)
+        assert pe.origin.y + h == vis_bot_e && pe.pill_bottom_inset_pt == 24.0
+        assert vis_bot_e - test_pill_bottom_y(pe, h, ph) == 24.0
+    }
+
+    // Custom gaps 0..=400 stay exact while keeping the window inside visible bounds.
+    let gaps: [f32; 5] = [0.0, 12.0, 24.0, 120.0, 400.0]
+    for i in 0..5u64 {
+        let g = gaps[i]
+        let p = resolve_hud_placement(notched, .Some(.BottomCenter), w, h, 0.0, g, 26.0)
+        assert p.origin.y >= notched.vis_y && p.origin.y + h <= vis_bot_n
+        assert vis_bot_n - test_pill_bottom_y(p, h, 26.0) == g
+        if g <= HUD_PILL_EDGE_INSET_PT {
+            assert p.origin.y + h == vis_bot_n && p.pill_bottom_inset_pt == g
+        } else {
+            assert p.pill_bottom_inset_pt == HUD_PILL_EDGE_INSET_PT
+            assert vis_bot_n - (p.origin.y + h) == g - HUD_PILL_EDGE_INSET_PT
+        }
+    }
+
+    // Values outside 0..=400 clamp cleanly.
+    let p_hi = resolve_hud_placement(ext, .Some(.BottomCenter), w, h, 0.0, 999.0, 26.0)
+    assert vis_bot_e - test_pill_bottom_y(p_hi, h, 26.0) == 400.0
+    let p_lo = resolve_hud_placement(ext, .Some(.BottomCenter), w, h, 0.0, -15.0, 26.0)
+    assert p_lo.origin.y + h == vis_bot_e && p_lo.pill_bottom_inset_pt == 0.0
+    assert vis_bot_e - test_pill_bottom_y(p_lo, h, 26.0) == 0.0
+
+    // Auto-hidden Dock smaller than visible inset adds nothing; gap 0 + 20 pt extra shifts inset.
+    let p_dock_small = resolve_hud_placement(notched, .Some(.BottomCenter), w, h, 30.0, 24.0, 26.0)
+    assert vis_bot_n - test_pill_bottom_y(p_dock_small, h, 26.0) == 24.0
+    let p_dock_zero = resolve_hud_placement(notched, .Some(.BottomCenter), w, h, 64.0, 0.0, 26.0)
+    assert p_dock_zero.origin.y + h == vis_bot_n && p_dock_zero.pill_bottom_inset_pt == 20.0
+    assert vis_bot_n - test_pill_bottom_y(p_dock_zero, h, 26.0) == 20.0
+
+    // Short visible frame clamps the pill below the menu bar (vis_y) without dropping the window.
+    let short_d = DisplayMetrics { vis_y: 38.0, vis_h: 300.0, ..notched }
+    let p_short = resolve_hud_placement(short_d, .Some(.BottomCenter), w, h, 0.0, 400.0, 26.0)
+    assert p_short.origin.y == 38.0
+    assert test_pill_bottom_y(p_short, h, 26.0) - 26.0 == 38.0
+
+    // Fullscreen notched display (vis_y == 0) keeps the pill below safe_top (32 pt).
+    let fs_d = DisplayMetrics { vis_y: 0.0, vis_h: 300.0, ..notched }
+    let p_fs = resolve_hud_placement(fs_d, .Some(.BottomCenter), w, h, 0.0, 400.0, 26.0)
+    assert p_fs.origin.y == 0.0
+    assert test_pill_bottom_y(p_fs, h, 26.0) - 26.0 == 32.0
+
+    // TopCenter and Notch remain completely unchanged regardless of bottom_gap_pt or dock_tile.
+    let top_custom = resolve_hud_placement(ext, .Some(.TopCenter), w, h, 64.0, 250.0, 26.0)
+    assert top_custom.origin.y == ext.vis_y + 12.0 && top_custom.pill_bottom_inset_pt == 24.0
+    let notch_custom = resolve_hud_placement(notched, .Some(.Notch), w, h, 64.0, 250.0, 26.0)
+    assert notch_custom.origin.y == 36.0 && notch_custom.pill_bottom_inset_pt == 24.0
+    let notch_fb = resolve_hud_placement(ext, .Some(.Notch), w, h, 64.0, 250.0, 26.0)
+    assert notch_fb.anchor is .TopCenter && notch_fb.origin.y == ext.vis_y + 12.0
+}
+
+test "derive_display_id: distinct non-primary IDs for left, right, stacked above, and stacked below" {
+    let left_ui = test_ui_display(-1920.0, 0.0, 1920.0, 1080.0, 1.0, 0u32)
+    let right_ui = test_ui_display(1920.0, 0.0, 1920.0, 1080.0, 1.0, 0u32)
+    let above_ui = test_ui_display(0.0, 1080.0, 1920.0, 1080.0, 2.0, 0u32)
+    let below_ui = test_ui_display(0.0, -1080.0, 1920.0, 1080.0, 2.0, 0u32)
+
+    let id_l = derive_display_id(left_ui, -1920.0, 0.0, 1920.0, 1080.0)
+    let id_r = derive_display_id(right_ui, 1920.0, 0.0, 1920.0, 1080.0)
+    let id_a = derive_display_id(above_ui, 0.0, 1080.0, 1920.0, 1080.0)
+    let id_b = derive_display_id(below_ui, 0.0, -1080.0, 1920.0, 1080.0)
+
+    let ids: [u32; 4] = [id_l, id_r, id_a, id_b]
+    for i in 0..4u64 {
+        assert ids[i] != 0u32 && ids[i] != 1u32
+        for j in (i + 1)..4u64 {
+            assert ids[i] != ids[j]
+        }
+    }
+}

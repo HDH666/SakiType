@@ -1,0 +1,115 @@
+/// Extend the installed pkg/ui shader in memory. Metal's runtime compiler has no
+/// filesystem include path. Keep the exact package ABI and pipelines together.
+namespace hex
+
+priv fn hud_msl_text(path: str) -> Option<str> needs { std.sys.Fs } {
+    try { .Some(std.sys.Fs.read_text(path)?) } catch {
+        std.sys.IoError { .. } => .None
+        Malformed { .. } => .None
+    }
+}
+
+/// Splices `hex_hud.metal` into the pkg/ui base library: the quad optics (`QUAD_SIRI_CAUSTIC` /
+/// `QUAD_INSET_GLASS`) ahead of `quad_fs`, and the optional Rich Loupe glyph pair in place of the
+/// stock `glyph_vs`..`stroke_vs` span (keeping upstream coverage / sRGB helpers). Shared by the
+/// resident HUD and the companion window so both paint the exact same Liquid Glass.
+priv fn splice_hud_msl(base: str, source: str, clip_rect_abi: bool) -> Option<str> {
+    let fragment = "fragment QuadFOut quad_fs("
+    let branch = "if (q.kind == 1u) {"
+    if !base.contains(fragment) || !base.contains(branch) { return .None }
+    let marker = "// === HEX_GLYPH_EXTENSION ==="
+    let (quad_src, glyph_src): (str, str) = try {
+        let ix = source.find(marker)?
+        (source[0..ix].clone(), source[(ix + marker.len())..source.len()].clone())
+    } catch {
+        NotFound => (source.clone(), "")
+    }
+    let dispatch = "if (q.kind == QUAD_SIRI_CAUSTIC || q.kind == QUAD_INSET_GLASS) return hex_hud(q, p, half_sz, d, aa, fill_cov, in.pos.xy);"
+    let body = base.replace(branch, "${dispatch}\n    ${branch}")
+    let with_quad = body.replace(fragment, "${quad_src}\n${fragment}")
+    if glyph_src.len() == 0 { return .Some(with_quad) }
+    // The loupe replaces the stock glyph vertex/fragment pair wholesale, ending on the next real
+    // shader entry point (never a prose comment) so the splice can't silently drop the loupe.
+    let g_start = "vertex GlyphVOut glyph_vs("
+    let g_end = "vertex StrokeVOut stroke_vs("
+    let a: u64 = try { with_quad.find(g_start)? } catch { NotFound => return .None }
+    let b: u64 = try { with_quad.find(g_end)? } catch { NotFound => return .None }
+    if b <= a { return .None }
+    let helpers_opt: Option<str> = try {
+        let m = with_quad.find("static inline float txb_srgb_encode(")?
+        let f = with_quad.find("fragment float4 glyph_fs(")?
+        if m > a && f > m && f < b { .Some("${with_quad[m..f]}\n") } else { .None }
+    } catch { NotFound => .None }
+    let helpers = helpers_opt ?? ""
+    let color_glyph_opt: Option<str> = if glyph_src.contains("fragment float4 color_glyph_fs(") {
+        .None
+    } else {
+        try {
+            let c = with_quad.find("fragment float4 color_glyph_fs(")?
+            let ic = with_quad.find("fragment float4 icon_fs(") ?? b
+            if c > a && ic > c && ic <= b {
+                let raw = with_quad[c..ic]
+                let body_at = raw.find(") {")? + 3
+                // glyph_vs pads clipped quads for the loupe; discard the margin so color glyphs
+                // never sample neighboring cells in the BGRA8 atlas.
+                let guard = "\n    float2 cell_max = in.size + ceil(in.frac);\n    if (in.cell.x < 0.0f || in.cell.y < 0.0f || in.cell.x > cell_max.x || in.cell.y > cell_max.y) discard_fragment();"
+                .Some("${raw[0..body_at]}${guard}${raw[body_at..raw.len()]}\n")
+            } else {
+                .None
+            }
+        } catch { NotFound => .None }
+    }
+    let color_glyph = color_glyph_opt ?? ""
+    let defs = if clip_rect_abi { "#define HEX_UI_CLIP_RECT 1\n" } else { "" }
+    .Some("${with_quad[0..a]}${helpers}${defs}${glyph_src}\n${color_glyph}${with_quad[b..with_quad.len()]}")
+}
+
+priv fn msl_clip_rect_abi(types: str, base: str) -> bool {
+    types.contains("struct ClipRect") && base.contains("clip_coverage(") && base.contains("txb_text_coverage(")
+}
+
+priv fn hs_path_has_name(path: str, name: str) -> bool {
+    path == name || path.ends_with("/${name}") || path.ends_with("\\${name}")
+}
+
+priv fn hs_is_companion_fragment_path(path: str) -> bool {
+    hs_path_has_name(path, "app_icon.metal")
+        || hs_path_has_name(path, "keycap.metal")
+        || hs_path_has_name(path, "app_icon.hlsl")
+        || hs_path_has_name(path, "keycap.hlsl")
+        || hs_path_has_name(path, "app_icon.wgsl")
+        || hs_path_has_name(path, "keycap.wgsl")
+}
+
+priv fn hs_is_complete_hud_msl(source: str) -> bool {
+    if !source.contains("fragment QuadFOut quad_fs(") {
+        return false
+    }
+    source.contains("#define UI_TYPES_METAL") || source.contains("struct QuadInst")
+}
+
+priv fn hs_build_hud_library_msl(path: str, resources: str) -> Option<str> needs { std.sys.Fs } {
+    if hs_is_companion_fragment_path(path) {
+        return .None
+    }
+    let .Some(source) = hud_msl_text(path) else { return .None }
+    if source.len() == 0 {
+        return .None
+    }
+    // Keep accepting complete, pre-spliced MSL via the existing control socket,
+    // while rejecting raw companion or unspliced `.metal.inc` fragments.
+    if hs_is_complete_hud_msl(source) {
+        return .Some(source)
+    }
+    if !source.contains("QuadFOut hex_hud(") {
+        return .None
+    }
+    let dir = if resources.len() > 0 { resources.clone() } else { "pkg/ui/mac" }
+    let .Some(types) = hud_msl_text("${dir}/ui_types.metal.inc") else { return .None }
+    let .Some(base) = hud_msl_text("${dir}/shaders.metal.inc") else { return .None }
+    if types.len() == 0 {
+        return .None
+    }
+    let .Some(library) = splice_hud_msl(base, source, msl_clip_rect_abi(types, base)) else { return .None }
+    .Some("${types}\n${library}")
+}

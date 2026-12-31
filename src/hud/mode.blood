@@ -1,0 +1,92 @@
+namespace hex
+@derive(Copy, Eq, Show)
+priv enum HudMode {
+    Hidden
+    Listening
+    Processing
+    Error
+}
+
+priv fn text_top(box_y: f32, box_h: f32, size_pt: f32) -> f32 {
+    box_y + (box_h - size_pt * DS_LINE) * 0.5
+}
+
+priv fn char_em(b: u8) -> f32 {
+    if b >= 0x80u8 { return 1.0 }
+    if b == ' ' { return 0.27 }
+    if b == 'i' || b == 'l' || b == 'j' || b == '.' || b == ',' || b == ':' || b == ';' || b == '\'' || b == '|' || b == '!' { return 0.26 }
+    if b == 'f' || b == 't' || b == 'r' || b == 'I' || b == '(' || b == ')' { return 0.36 }
+    if b == 'm' || b == 'w' { return 0.82 }
+    if b == 'M' || b == 'W' { return 0.9 }
+    if b >= 'A' && b <= 'Z' { return 0.66 }
+    if b >= '0' && b <= '9' { return 0.62 }
+    0.555
+}
+
+priv fn approx_text_w(label: str, size_pt: f32) -> f32 {
+    let em: f32 = 0.0
+    for i in 0..label.len() {
+        let b = label.byte(i)
+        if (b & 0xC0u8) != 0x80u8 { em += char_em(b) }
+    }
+    em * size_pt
+}
+
+priv fn flatten_single_line(input: str) -> str {
+    if input.len() == 0 { return "" }
+    let src = std.bytes.of_str(input)
+    provide { Arena } {
+        let out: [u8] = std.slice.new<u8>(src.len(), 0u8)
+        let n = hex_dsp.text_flatten_line(src.view_of(), mut out)
+        if n == 0 { "" } else { slice_to_str_or(out, n, input) }
+    }
+}
+
+priv fn truncate_utf8_ellipsis(flat: str, cut_bytes: u64) -> str {
+    if cut_bytes >= flat.len() { return flat.clone() }
+    let src = std.bytes.of_str(flat)
+    let lim = cut_bytes + 3
+    provide { Arena } {
+        let out: [u8] = std.slice.new<u8>(lim, 0u8)
+        let n = hex_dsp.text_truncate_ellipsis(src.view_of(), lim, mut out)
+        slice_to_str_or(out, n, flat)
+    }
+}
+
+priv fn format_live_line(input: str, max_bytes: u64) -> str {
+    let flat = flatten_single_line(input)
+    if max_bytes < 6 || flat.len() <= max_bytes { return flat }
+    let keep = max_bytes - 3
+    let start = flat.len() - keep
+    // Advance past any UTF-8 continuation bytes (10xxxxxx).
+    while start < flat.len() && (flat.byte(start) & 0xC0u8) == 0x80u8 {
+        start += 1
+    }
+    // Prefer starting on a clean word boundary when one lies in the first half of the kept span.
+    let word_start = start
+    let lim = start + (keep / 2)
+    while word_start < flat.len() && word_start < lim && flat.byte(word_start) != ' ' {
+        word_start += 1
+    }
+    if word_start < flat.len() && word_start < lim && flat.byte(word_start) == ' ' {
+        while word_start < flat.len() && flat.byte(word_start) == ' ' { word_start += 1 }
+        if word_start < flat.len() { start = word_start }
+    }
+    "…${flat[start..flat.len()]}"
+}
+
+priv fn format_single_line(input: str, max_bytes: u64) -> str {
+    let flat = flatten_single_line(input)
+    if max_bytes < 4 || flat.len() <= max_bytes { return flat }
+    truncate_utf8_ellipsis(flat, max_bytes - 3)
+}
+
+priv const DS_LINE: f32 = 1.32
+priv const DS_FONT_SUB: f32 = 12.0
+priv fn slice_to_str_or(buf: [u8], len: u64, fallback: str) -> str {
+    try {
+        std.text.from_utf8_slice(buf[0..len])?
+    } catch {
+        Malformed { .. } => fallback.clone()
+    }
+}

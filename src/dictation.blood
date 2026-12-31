@@ -1,0 +1,98 @@
+namespace hex
+
+/// Match Hex's release grace periods. Times are monotonic nanoseconds.
+/// Keep only the trailing silence duration and consecutive voiced samples.
+pub struct ReleaseTail {
+    priv quiet: u64 = 0
+    priv speech: u64 = 0
+    priv released: u64 = 0
+    priv deadline: u64 = 0
+}
+
+pub fn ReleaseTail.begin(mut r: ReleaseTail, now: u64) {
+    r.released = now
+    r.speech = 0
+    let quiet_ms = r.quiet / 16
+    let floor_ms: u64 = if quiet_ms >= 120 { 50 } else { 80 }
+    let ms = if quiet_ms < 60 { 160u64 }
+        else if quiet_ms + floor_ms < 160 { 160 - quiet_ms }
+        else { floor_ms }
+    r.deadline = now + ms * 1_000_000
+}
+
+pub fn ReleaseTail.observe(mut r: ReleaseTail, now: u64, count: u64, db: f32) {
+    r.quiet = if db < -52.0 { r.quiet + count } else { 0 }
+    if r.deadline == 0 { return }
+    let base = r.released + 160_000_000
+    if r.quiet == 0 && r.deadline < base { r.deadline = base }
+    r.speech = if db > -38.0 { r.speech + count } else { 0 }
+    if r.speech >= 640 {
+        let cap = r.released + 420_000_000
+        let until = now + (if r.speech >= 960 { 100_000_000u64 } else { 30_000_000u64 })
+        if until > r.deadline { r.deadline = if until > cap { cap } else { until } }
+    }
+}
+
+pub fn ReleaseTail.pending(r: ReleaseTail) -> bool { r.deadline != 0 }
+pub fn ReleaseTail.due(r: ReleaseTail, now: u64) -> bool { r.pending() && now >= r.deadline }
+
+@derive(Copy, Eq, Show)
+pub enum ShortcutAction {
+    Ignore
+    Start
+    Release
+    Cancel
+}
+
+pub struct Shortcut {
+    priv held: bool = false
+    priv down_ns: u64 = 0
+    priv dirty: bool = false
+}
+
+pub fn Shortcut.step(mut s: Shortcut, kind: u64, key: u64, mods: u64, ns: u64,
+                     mask: u64, toggle: bool, recording: bool) -> ShortcutAction {
+    if kind == 10 || (kind == 1 && key == 53) {
+        s.held = false
+        s.dirty = mods != 0
+        return .Cancel
+    }
+    if kind == 3 && mods == 0 {
+        let finish = s.held && !s.dirty && !toggle
+        s.held = false
+        s.dirty = false
+        return if finish { .Release } else { .Ignore }
+    }
+    if kind == 3 && mods != mask {
+        s.dirty = true
+        if s.held && !toggle { return .Cancel }
+    }
+    if s.dirty { return .Ignore }
+    if kind == 3 && !s.held && mods == mask {
+        s.held = true
+        s.down_ns = ns
+        return if toggle && recording { .Release } else { .Start }
+    }
+    let chord = kind == 1 && key != 68 && !(key == 179 && mask == 256)
+    let pointer = (kind == 6 || kind == 7) && ns < s.down_ns + 1_000_000_000
+    if s.held && !toggle && (chord || pointer) {
+        s.dirty = true
+        return .Cancel
+    }
+    .Ignore
+}
+
+pub fn Shortcut.new() -> Shortcut { Shortcut {} }
+pub fn ReleaseTail.new() -> ReleaseTail { ReleaseTail {} }
+
+/// A second press before the tail is committed continues this capture.
+pub fn ReleaseTail.resume(mut r: ReleaseTail) -> bool {
+    if !r.pending() { return false }
+    r = ReleaseTail.new()
+    true
+}
+
+pub fn pre_roll_samples(rate: u64) -> u64 {
+    if rate < 8000 || rate > 384000 { return 0 }
+    rate * 240 / 1000
+}

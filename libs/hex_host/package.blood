@@ -1,0 +1,16 @@
+Package {
+    name: "hex_host"
+    caps: []
+    ffi: Ffi {
+        symbols: ["hex_mac_*", "cloud_*"]
+        macos: Link {
+            c_sources: ["mac/voice_io.m", "mac/audio_mac.m", "mac/hotkey_mac.m", "mac/paste_mac.m", "mac/desktop.m", "mac/hud_glass_mac.m"]
+            include_dirs: ["mac","vendor/include"]
+            c_flags: ["-fobjc-arc", "-O3", "-Wall", "-Wextra", "-Werror"]
+            ld_flags: ["-Lvendor"]
+            libs: ["opus", "crypto"]
+            frameworks: ["AppKit", "Foundation", "AVFoundation", "CoreAudio", "AudioToolbox", "Carbon", "ApplicationServices", "Security", "SystemConfiguration", "IOKit", "QuartzCore", "UniformTypeIdentifiers"]
+        }
+    }
+    batches: [Batch { name: "hex_host", include: ["libs/hex_host/*.blood"] }]
+}

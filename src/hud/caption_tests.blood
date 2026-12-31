@@ -1,0 +1,29 @@
+namespace hex
+
+test "Live Words: the service revises Chinese without inserting spaces" {
+    let cap = LiveCaptionState.new()
+    cap.set_text_approx("中文书法")
+    assert cap.words.len() == 4
+    assert cap.total_w == 60.0
+    let _ = cap.step(0.05, 420.0)
+    cap.set_text_approx("中文输入法")
+    assert cap.words[2].text == "输"
+    assert cap.words[0].ingress_t > 0.0
+    cap.set_text_approx("中文")
+    assert cap.words.len() == 2
+    assert cap.total_w == 30.0
+    cap.set_text_approx("使用 Hex Cloud 听写")
+    assert cap.words[2].text == " Hex"
+    assert cap.words[3].text == " Cloud"
+}
+
+test "Live Words: orb expands, scrolls, then clears between takes" {
+    let cap = LiveCaptionState.new()
+    assert cap.capsule_w == 38.0
+    cap.set_text_approx("这是一段没有空格的中文实时听写字幕，用来验证长句能够向左滚动并保留最新文字。")
+    for i in 0..90 { let _ = cap.step(0.016, 420.0) }
+    assert cap.capsule_w == 420.0
+    assert cap.scroll_x > 0.0
+    cap.clear()
+    assert cap.capsule_w == 38.0 && cap.scroll_x == 0.0 && cap.words.len() == 0
+}
