@@ -4,9 +4,11 @@
 
 ## 下载安装
 
-[下载 Hex Cloud 0.1.0 预览版（DMG）](https://github.com/HDH666/Hex-Cloud/releases/download/v0.1.0/Hex-Cloud-0.1.0-arm64.dmg) · [发布说明和 SHA-256 校验文件](https://github.com/HDH666/Hex-Cloud/releases/tag/v0.1.0)
+[下载 Hex Cloud 0.1.1 预览版（DMG）](https://github.com/HDH666/Hex-Cloud/releases/download/v0.1.1/Hex-Cloud-0.1.1-arm64.dmg) · [发布说明和 SHA-256 校验文件](https://github.com/HDH666/Hex-Cloud/releases/tag/v0.1.1)
 
-需要 Apple 芯片 Mac 和 macOS 15 或更高版本。打开 DMG，将 Hex Cloud 拖入 Applications，再从“应用程序”启动。安装包已包含运行所需的库，无需安装开发工具。
+0.1.1（构建 13）仅优化性能。关闭设置后会释放历史列表控件，听写时减少浮窗的重复绘制。字幕修订和状态切换仍会立即触发绘制。快捷键、识别流程和配置格式保持不变。详见[离线性能对照](docs/cloud/QA.md)。
+
+需要 Apple 芯片 Mac 和 macOS 15 或更高版本。升级前先从菜单栏退出旧版。打开 DMG，将 Hex Cloud 拖入 Applications，再从“应用程序”启动。安装包已包含运行所需的库，无需安装开发工具。
 
 此版本使用本地自签名，未经 Apple 公证，macOS 可能阻止首次打开。请先核对下载来源与校验值，确认信任后再参考 [Apple 的打开说明](https://support.apple.com/zh-cn/102445)。无需关闭系统安全保护。
 
