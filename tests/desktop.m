@@ -94,6 +94,16 @@ int main(void) {
         prefs=[[NSUserDefaults alloc] initWithSuiteName:suite];
         loadPreferences();
         assert(cloud_setting(4)==37);
+        [controller permissionSection];
+        assert([body.arrangedSubviews[1] isKindOfClass:NSBox.class]);
+        displayPermissions(YES,NO,NO);
+        assert(accessButtons[0].hidden && !accessStatus[0].hidden);
+        assert(!accessButtons[1].hidden && accessStatus[1].hidden && inputHelp.hidden);
+        displayPermissions(YES,YES,YES);
+        assert(accessButtons[1].hidden && !accessStatus[1].hidden && !inputHelp.hidden);
+        displayPermissions(NO,NO,NO);
+        assert(!accessButtons[0].hidden && !accessButtons[1].hidden && inputHelp.hidden);
+        assert(accessButtons[0].tag==Microphone && accessButtons[1].tag==Accessibility);
         assert([formatOutput(@"  第一句。第二句。 \n") isEqual:@"第一句。第二句"]);
         assert([formatOutput(@"问号？") isEqual:@"问号？"]);
         assert([formatOutput(@"Hello.") isEqual:@"Hello."]);

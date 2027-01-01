@@ -3,6 +3,7 @@
 static NSTextField *shortcutHint, *tapStatus;
 static NSString *listenerStatus;
 static NSButton *accessButtons[Accessibility];
+static NSTextField *accessStatus[Accessibility];
 static NSButton *inputHelp;
 static bool strippedKeys, inputWarned;
 static BOOL asked[Accessibility+1], listening, secure;
@@ -41,6 +42,15 @@ static void requestPermission(enum CloudPermission permission, BOOL manual) {
     }
 }
 
+static void displayPermissions(BOOL mic, BOOL ax, BOOL offer) {
+    BOOL granted[]={mic,ax};
+    for (int i=0;i<Accessibility;i++) {
+        accessButtons[i].hidden=granted[i];
+        accessStatus[i].hidden=!granted[i];
+    }
+    inputHelp.hidden=!offer;
+}
+
 static void checkAccess(BOOL automatic) {
     double now=NSProcessInfo.processInfo.systemUptime;
     if (automatic && now<nextProbe) return;
@@ -61,13 +71,7 @@ static void checkAccess(BOOL automatic) {
         }
         lastAccess=state;
         secure=blocked;
-        BOOL granted[]={mic==3,ax};
-        NSArray *names=@[tr(@"麦克风",@"Microphone"),tr(@"辅助功能",@"Accessibility")];
-        for (int i=0;i<Accessibility;i++) {
-            accessButtons[i].title=[NSString stringWithFormat:@"%@ %@",granted[i]?@"✓":@"→",names[i]];
-            accessButtons[i].enabled=!granted[i];
-        }
-        inputHelp.hidden=!offer;
+        displayPermissions(mic==3,ax,offer);
         listenerStatus=secure ? tr(@"安全输入中，快捷键暂停",@"Secure input active") :
             listening ? tr(@"快捷键监听中",@"Listening") :
             offer ? tr(@"需要输入监控",@"Input Monitoring needed") :

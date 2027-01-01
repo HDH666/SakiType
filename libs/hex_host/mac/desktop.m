@@ -188,6 +188,42 @@ static CloudController *controller;
     [controls addArrangedSubview:mediaValue];
     addRow(tr(@"听写时保留音量",@"Volume while dictating"),controls);
 }
+- (void)permissionSection {
+    NSBox *line=[NSBox new];
+    line.boxType=NSBoxSeparator;
+    [line.widthAnchor constraintEqualToConstant:456].active=YES;
+    [body setCustomSpacing:20 afterView:body.arrangedSubviews.lastObject];
+    [body addArrangedSubview:line];
+    [body setCustomSpacing:16 afterView:line];
+    [body addArrangedSubview:label(tr(@"系统权限",@"System permissions"),13,YES)];
+    NSArray *names=@[tr(@"麦克风",@"Microphone"),tr(@"辅助功能",@"Accessibility")];
+    NSArray *uses=@[tr(@"听写时录入你的声音",@"Capture your voice for dictation"),
+        tr(@"监听快捷键，把文字粘贴到光标处",@"Listen for shortcuts and paste text")];
+    for (int i=0;i<Accessibility;i++) {
+        NSStackView *row=stack(NO,10);
+        [row.widthAnchor constraintEqualToConstant:456].active=YES;
+        NSTextField *name=label(names[i],13,NO);
+        name.textColor=NSColor.labelColor;
+        [name.widthAnchor constraintEqualToConstant:88].active=YES;
+        [row addArrangedSubview:name];
+        [row addArrangedSubview:label(uses[i],12,NO)];
+        [row addArrangedSubview:[NSView new]];
+        NSTextField *status=label(tr(@"✓ 已授权",@"✓ Granted"),12,NO);
+        status.textColor=NSColor.systemGreenColor;
+        accessStatus[i]=status;
+        [row addArrangedSubview:status];
+        NSButton *button=[self button:tr(@"去授权…",@"Allow…") selector:@selector(permissions:)];
+        button.controlSize=NSControlSizeSmall;
+        button.tag=i+1;
+        button.accessibilityLabel=[NSString stringWithFormat:@"%@ %@",button.title,names[i]];
+        accessButtons[i]=button;
+        [row addArrangedSubview:button];
+        [body addArrangedSubview:row];
+    }
+    inputHelp=[self button:tr(@"开启输入监控以恢复快捷键…",@"Enable Input Monitoring for shortcuts…") selector:@selector(openInputMonitoring:)];
+    inputHelp.hidden=YES;
+    [body addArrangedSubview:inputHelp];
+}
 - (void)microphones {
     NSPopUpButton *pop=[NSPopUpButton new];
     pop.identifier=@"mic";
@@ -331,7 +367,11 @@ static CloudController *controller;
     shortcutHint=nil;
     tapStatus=nil;
     inputHelp=nil;
-    for (int i=0;i<Accessibility;i++) accessButtons[i]=nil;
+    mediaValue=nil;
+    for (int i=0;i<Accessibility;i++) {
+        accessButtons[i]=nil;
+        accessStatus[i]=nil;
+    }
     body=nil;
 }
 - (void)windowWillClose:(NSNotification *)notification {
@@ -396,17 +436,7 @@ static CloudController *controller;
         [self option:tr(@"保持麦克风常开",@"Keep the mic ready") key:@"warm"];
         [body addArrangedSubview:label(tr(@"常开时，听写包含按键前最多 240 毫秒的声音。按 Esc 取消。",@"When on, include up to 240 ms before pressing. Esc cancels."),12,NO)];
         [self mediaControls];
-        NSStackView *controls=stack(NO,4);
-        for (int i=0;i<Accessibility;i++) {
-            NSButton *b=[self button:@"" selector:@selector(permissions:)];
-            b.tag=i+1;
-            accessButtons[i]=b;
-            [controls addArrangedSubview:b];
-        }
-        inputHelp=[self button:tr(@"开启输入监控",@"Input Monitoring") selector:@selector(openInputMonitoring:)];
-        inputHelp.hidden=YES;
-        [controls addArrangedSubview:inputHelp];
-        [body addArrangedSubview:controls];
+        [self permissionSection];
         checkAccess(NO);
     } else if (page==1) {
         [self option:tr(@"流式字幕（关闭后显示音频点阵）",@"Live captions (off shows audio dots)") key:@"livePreview"];
