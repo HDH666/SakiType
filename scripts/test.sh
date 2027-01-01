@@ -1,6 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Keep network assembly in the executable and direct host calls behind src/host.
+if grep -nE '\.Net|provide .*host\.CloudIO' src/package.blood libs/cloud_asr/*.blood; then exit 1; fi
+find src -name '*.blood' ! -path 'src/host/*' -exec awk '/host\.[[:alnum:]_]+\./ { print FILENAME ":" FNR; exit 1 }' {} +
+find cmd libs src tests -name vendor -prune -o \
+    \( -name '*.blood' -o -name '*.m' -o -name '*.c' \) -exec awk 'FNR==801 { print FILENAME " exceeds 800 lines"; exit 1 }' {} +
 bash scripts/native.sh
 export BLOOD_TOOLCHAIN=local MACOSX_DEPLOYMENT_TARGET=15.0
 if [[ ! -x .toolchain/blood-0.0.29 || ! -f pkg/.sha256 || ! -d pkg/ui || ! -f pkg/snappy/package.blood || ! -f pkg/proto/package.blood ]]; then bash scripts/bootstrap.sh; fi
@@ -25,6 +30,10 @@ for key in CFBundleName CFBundleDisplayName CFBundleExecutable; do
 done
 test "$(plutil -extract CFBundleIconFile raw "$app/Info.plist")" = SakiType.icns
 cmp resources/SakiType.icns "$app/Resources/SakiType.icns"
+for resource in shaders/hud.metal pkg/ui/mac/{ui_types,shaders}.metal.inc LICENSE THIRD_PARTY_NOTICES.md \
+    libs/host/vendor/OpenSSL-LICENSE libs/cloud_asr/VoiceBuddy-LICENSE; do
+    cmp "$resource" "$app/Resources/${resource##*/}"
+done
 symbols=$(nm "$bin")
 deps=$(otool -L "$bin")
 # Keep the system prompt confined to the user-initiated recovery action.

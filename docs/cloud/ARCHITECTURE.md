@@ -2,7 +2,7 @@
 
 ## D1　保留 Blood 桌面主程序
 
-基于 [Hex 69d0e77](https://github.com/anomalyco/hex/tree/69d0e77cfc80c0dfb020b4e9f9d4a659dbbc17bc)。按用户要求大范围裁剪。上游 src/live 同时持有会议、模型池、录屏和本地识别状态，因此在 cmd/sakitype/main.blood 重组听写生命周期。保留原生 Blood 浮窗、点阵动画、Metal 渲染、CoreAudio、事件监听与粘贴实现。设置和历史改为精简 AppKit 界面，未保留原版全部界面和动画。首版仅支持 macOS。
+基于 [Hex 69d0e77](https://github.com/anomalyco/hex/tree/69d0e77cfc80c0dfb020b4e9f9d4a659dbbc17bc)。按用户要求大范围裁剪。上游 src/live 同时持有会议、模型池、录屏和本地识别状态，因此在 cmd/sakitype 重组听写生命周期。保留原生 Blood 浮窗、点阵动画、Metal 渲染、CoreAudio、事件监听与粘贴实现。设置和历史改为精简 AppKit 界面，未保留原版全部界面和动画。首版仅支持 macOS。
 
 | 当前代码 | 职责 |
 | --- | --- |
@@ -78,7 +78,7 @@ HC-02 沿用 Voice Buddy 的文件格式。应用在自己的 Application Suppor
 
 平台调用按 [桌面](../../libs/host/desktop.blood) 和 [网络](../../libs/host/network.blood) 划分。[应用宿主](../../libs/host/mac/app.m) 负责启动和事件交付，[设置](../../libs/host/mac/settings/) 和 [菜单](../../libs/host/mac/menu.m) 使用同一个控制器管理控件生命周期。
 
-参考 Blood Hex 基线 69d0e77 的[宿主接口](https://github.com/anomalyco/hex/blob/69d0e77/libs/host/host.blood)、[平台链接](https://github.com/anomalyco/hex/blob/69d0e77/libs/host/package.blood)和[设置视图](https://github.com/anomalyco/hex/blob/69d0e77/src/settings/view.blood)。沿用职责划分，按云听写需求选择接口。以下名称和目录是拟议设计。
+参考 Blood Hex 基线 69d0e77 的[宿主接口](https://github.com/anomalyco/hex/blob/69d0e77/libs/hex_host/host.blood)、[平台链接](https://github.com/anomalyco/hex/blob/69d0e77/libs/hex_host/package.blood)和[设置视图](https://github.com/anomalyco/hex/blob/69d0e77/src/settings/view.blood)。沿用职责划分，按云听写需求选择接口。以下名称和目录是拟议设计。
 
 | 位置 | 职责 |
 | --- | --- |
