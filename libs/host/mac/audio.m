@@ -228,7 +228,7 @@ static void release_input_snap_ref(void) {
 static dispatch_queue_t audio_route_queue(void) {
     static dispatch_queue_t q;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ q = dispatch_queue_create("com.kitlangton.sakitype.audio-route", DISPATCH_QUEUE_SERIAL); });
+    dispatch_once(&once, ^{ q = dispatch_queue_create("app.sakitype.dictation.audio-route", DISPATCH_QUEUE_SERIAL); });
     return q;
 }
 

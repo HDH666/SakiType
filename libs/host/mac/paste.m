@@ -315,7 +315,7 @@ static dispatch_queue_t paced_typing_queue(void) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         dispatch_queue_attr_t attr = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0);
-        q = dispatch_queue_create("com.kitlangton.sakitype.paced-typing", attr);
+        q = dispatch_queue_create("app.sakitype.dictation.paced-typing", attr);
     });
     return q;
 }
@@ -441,7 +441,7 @@ static dispatch_queue_t wav_archive_queue(void) {
     static dispatch_queue_t q = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        q = dispatch_queue_create("com.kitlangton.sakitype.wav-archive", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0));
+        q = dispatch_queue_create("app.sakitype.dictation.wav-archive", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0));
     });
     return q;
 }
