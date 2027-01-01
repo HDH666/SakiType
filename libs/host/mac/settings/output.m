@@ -17,6 +17,9 @@
     self.spacing=7;
     NSStackView *heading=stack(NO,8);
     [heading addArrangedSubview:label(tr(@"正则处理",@"Regular expression"),13,YES)];
+    NSTextField *off=label(tr(@"清空即关闭",@"Clear to disable"),12,NO);
+    off.textColor=NSColor.secondaryLabelColor;
+    [heading addArrangedSubview:off];
     [heading addArrangedSubview:[NSView new]];
     NSButton *reset=[NSButton buttonWithTitle:tr(@"恢复默认",@"Restore Default") target:self action:@selector(resetRule:)];
     reset.controlSize=NSControlSizeSmall;
@@ -29,8 +32,12 @@
     _field.delegate=self;
     _field.usesSingleLineMode=YES;
     [self addArrangedSubview:_field];
-    NSTextField *hint=label(tr(@"直接写正则删除匹配内容，替换用 s/匹配/替换/，留空关闭。",
-        @"Pattern deletes matches. Use s/pattern/replacement/ or clear to disable."),12,NO);
+    [self addArrangedSubview:[self example:defaultPattern
+        title:tr(@"删除",@"Delete") detail:tr(@"删掉末尾的句号",@"Remove the final Chinese period")]];
+    [self addArrangedSubview:[self example:tr(@"s/今天/明天/",@"s/today/tomorrow/")
+        title:tr(@"替换",@"Replace") detail:tr(@"把「今天」换成「明天」",@"Change “today” to “tomorrow”")]];
+    NSTextField *hint=label(tr(@"点击示例填入规则。替换时，只改两段文字，保留 s 和三个斜杠。",
+        @"Click an example to fill it in. Edit the words and keep the s and slashes."),12,NO);
     hint.textColor=NSColor.secondaryLabelColor;
     [self addArrangedSubview:hint];
     _preview=label(@"",13,NO);
@@ -39,6 +46,29 @@
     for (NSView *view in self.arrangedSubviews) [view.widthAnchor constraintEqualToConstant:456].active=YES;
     [self preview:outputRule(defaults)];
     return self;
+}
+- (NSStackView *)example:(NSString *)source title:(NSString *)title detail:(NSString *)detail {
+    NSStackView *row=stack(NO,10);
+    NSTextField *name=label(title,13,NO);
+    [name.widthAnchor constraintEqualToConstant:54].active=YES;
+    [row addArrangedSubview:name];
+    NSButton *button=[NSButton buttonWithTitle:source target:self action:@selector(useExample:)];
+    button.font=[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular];
+    [button.widthAnchor constraintEqualToConstant:150].active=YES;
+    button.accessibilityLabel=[NSString stringWithFormat:@"%@ %@",detail,source];
+    [row addArrangedSubview:button];
+    [row addArrangedSubview:label(detail,13,NO)];
+    return row;
+}
+- (void)useExample:(NSButton *)sender {
+    [self.window makeFirstResponder:_field];
+    NSTextView *editor=(NSTextView *)_field.currentEditor;
+    if (!editor) return;
+    [editor insertText:sender.title replacementRange:NSMakeRange(0,editor.string.length)];
+    if ([sender.title hasPrefix:@"s/"]) {
+        NSRange part=[sender.title rangeOfString:@"/" options:0 range:NSMakeRange(2,sender.title.length-2)];
+        editor.selectedRange=NSMakeRange(part.location+1,sender.title.length-part.location-2);
+    }
 }
 - (BOOL)preview:(NSDictionary *)rule {
     NSString *sample=tr(@"你好，今天见。",@"Hello, see you today。");
