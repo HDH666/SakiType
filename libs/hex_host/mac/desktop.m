@@ -97,6 +97,9 @@ static CloudController *controller;
 - (NSButton *)button:(NSString *)title selector:(SEL)sel {
     return [NSButton buttonWithTitle:title target:self action:sel];
 }
+- (void)editOutputRule:(id)sender {
+    [[OutputRuleEditor new] present:window];
+}
 - (void)command:(id)sender {
     action = [sender tag];
     hex_mac_wake_ui();
@@ -390,6 +393,7 @@ static CloudController *controller;
         [self option:tr(@"去除冗余表达",@"Reduce repetition") key:@"reduce"];
         [self option:tr(@"繁体中文输出",@"Traditional Chinese output") key:@"traditional"];
         [self option:tr(@"中英文之间加空格",@"Space between Chinese and English") key:@"spacing"];
+        [body addArrangedSubview:[self button:tr(@"正则后处理…",@"Regex post-processing…") selector:@selector(editOutputRule:)]];
         [self option:tr(@"保存最近 100 条文字记录",@"Keep last 100 transcripts") key:@"historyEnabled"];
     } else {
         search=[NSSearchField new];

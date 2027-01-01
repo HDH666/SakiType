@@ -20,6 +20,8 @@ static NSString *tr(NSString *zh, NSString *en) {
     return converted;
 }
 
+#import "output_regex.h"
+
 static NSString *formatOutput(NSString *text) {
     if ([prefs boolForKey:@"spacing"]) {
         for (NSString *pattern in @[@"(\\p{Han})([A-Za-z0-9])", @"([A-Za-z0-9])(\\p{Han})"]) {
@@ -27,5 +29,8 @@ static NSString *formatOutput(NSString *text) {
             text = [r stringByReplacingMatchesInString:text options:0 range:NSMakeRange(0,text.length) withTemplate:@"$1 $2"];
         }
     }
-    return [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    text=[text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSDictionary *rule=outputRule();
+    if (!text.length || ![rule[@"enabled"] boolValue]) return text;
+    return replaceOutput(text,rule[@"pattern"],rule[@"replacement"]) ?: text;
 }
