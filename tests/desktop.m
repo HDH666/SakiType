@@ -151,6 +151,10 @@ int main(void) {
         NSStackView *filter=(NSStackView *)controller.body.arrangedSubviews.lastObject;
         NSTextField *field=(NSTextField *)filter.arrangedSubviews[1];
         NSTextField *preview=(NSTextField *)filter.arrangedSubviews.lastObject;
+        assert(filter.arrangedSubviews.count==3 && field.editable);
+        for (NSTextField *view in filter.arrangedSubviews) {
+            assert([view isKindOfClass:NSTextField.class] && view.editable==(view==field));
+        }
         assert(!controller.window.attachedSheet && [field.stringValue isEqual:@"。$"]);
         NSNotification *change=[NSNotification notificationWithName:NSControlTextDidChangeNotification object:field];
         field.stringValue=@"s/。$/！/";
@@ -184,28 +188,13 @@ int main(void) {
         filter=(NSStackView *)controller.body.arrangedSubviews.lastObject;
         field=(NSTextField *)filter.arrangedSubviews[1];
         assert(!field.stringValue.length);
-        NSStackView *header=(NSStackView *)filter.arrangedSubviews.firstObject;
-        NSButton *restore=(NSButton *)header.arrangedSubviews.lastObject;
-        [restore sendAction:restore.action to:restore.target];
-        assert([field.stringValue isEqual:@"。$"] && [formatOutput(@"你好。") isEqual:@"你好"]);
+        field.stringValue=@"。$";
+        [field.delegate controlTextDidEndEditing:[NSNotification notificationWithName:NSControlTextDidEndEditingNotification object:field]];
+        assert([formatOutput(@"你好。") isEqual:@"你好"]);
         assert(!parseOutputRule(@"s/abc/") && !parseOutputRule(@"s//x/"));
         NSDictionary *rule=parseOutputRule(@"s/(a\\/b)/$1🎧/");
         assert([replaceOutput(@"a/b",rule[@"pattern"],rule[@"replacement"]) isEqual:@"a/b🎧"]);
         assert([parseOutputRule(outputRuleSource(rule)) isEqual:rule]);
-        NSStackView *replaceRow=(NSStackView *)filter.arrangedSubviews[3];
-        NSButton *replaceButton=(NSButton *)replaceRow.arrangedSubviews[1];
-        [replaceButton sendAction:replaceButton.action to:replaceButton.target];
-        assert([field.stringValue isEqual:@"s/今天/明天/"]);
-        assert([((NSTextField *)filter.arrangedSubviews.lastObject).stringValue hasSuffix:@"明天见。"]);
-        assert([formatOutput(@"今天。") isEqual:@"今天"]);
-        [(NSTextView *)field.currentEditor insertText:@"周五" replacementRange:field.currentEditor.selectedRange];
-        [controller.window makeFirstResponder:nil];
-        assert([formatOutput(@"今天。") isEqual:@"周五。"]);
-        NSStackView *deleteRow=(NSStackView *)filter.arrangedSubviews[2];
-        NSButton *deleteButton=(NSButton *)deleteRow.arrangedSubviews[1];
-        [deleteButton sendAction:deleteButton.action to:deleteButton.target];
-        [controller.window makeFirstResponder:nil];
-        assert([formatOutput(@"今天。") isEqual:@"今天"]);
         NSStackView *rowPreview=(NSStackView *)controller.body.arrangedSubviews[3];
         NSSwitch *toggle=(NSSwitch *)rowPreview.arrangedSubviews.lastObject;
         assert([toggle.identifier isEqual:@"livePreview"] && toggle.state==NSControlStateValueOff);
