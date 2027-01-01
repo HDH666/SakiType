@@ -97,13 +97,6 @@ static CGKeyCode resolve_keycode(UniChar ch, bool command, CGKeyCode fallback) {
 
 static CGKeyCode resolve_v_keycode(void) { return resolve_keycode('v', false, (CGKeyCode)9); }
 
-// Cmd+Z for Hex's undo, resolved through the layout like paste's V (6 = ANSI Z).
-CGKeyCode saki_mac_undo_keycode(void) {
-    __block CGKeyCode code = (CGKeyCode)6;
-    on_main(^{ code = resolve_keycode('z', true, (CGKeyCode)6); });
-    return code;
-}
-
 #define SAKI_V_KEYCODE_UNCACHED (-1)
 static _Atomic int32_t g_cached_v_keycode = SAKI_V_KEYCODE_UNCACHED;
 

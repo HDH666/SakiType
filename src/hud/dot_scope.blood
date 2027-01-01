@@ -42,53 +42,6 @@ pub enum ScopeStyle {
     HorizonLine
 }
 
-pub fn ScopeStyle.from_str(name: str) -> Option<ScopeStyle> {
-    let t = name.trim()
-    if t == "hex-pearl" || t == "pearl" || t == "hex" || t == "1" {
-        .Some(ScopeStyle.Pearl)
-    } else if t == "hex-ember" || t == "ember" || t == "amber" || t == "2" {
-        .Some(ScopeStyle.Ember)
-    } else if t == "ghost-matrix" || t == "ghost" || t == "floating" || t == "3" {
-        .Some(ScopeStyle.GhostMatrix)
-    } else if t == "silk-braid" || t == "silk" || t == "ribbon" || t == "4" {
-        .Some(ScopeStyle.SilkBraid)
-    } else if t == "horizon-line" || t == "horizon" || t == "line" || t == "5" {
-        .Some(ScopeStyle.HorizonLine)
-    } else {
-        .None
-    }
-}
-
-pub fn ScopeStyle.slug(s: ScopeStyle) -> str {
-    match s {
-        ScopeStyle.Pearl => "hex-pearl"
-        ScopeStyle.Ember => "hex-ember"
-        ScopeStyle.GhostMatrix => "ghost-matrix"
-        ScopeStyle.SilkBraid => "silk-braid"
-        ScopeStyle.HorizonLine => "horizon-line"
-    }
-}
-
-pub fn ScopeStyle.title(s: ScopeStyle) -> str {
-    match s {
-        ScopeStyle.Pearl => "01 · PEARL (ORIGINAL)"
-        ScopeStyle.Ember => "02 · EMBER"
-        ScopeStyle.GhostMatrix => "03 · GHOST MATRIX"
-        ScopeStyle.SilkBraid => "04 · SILK BRAID"
-        ScopeStyle.HorizonLine => "05 · HORIZON LINE"
-    }
-}
-
-pub fn ScopeStyle.subtitle(s: ScopeStyle) -> str {
-    match s {
-        ScopeStyle.Pearl => "43×9 capsule-masked lattice · warm pearl phosphor · original motion"
-        ScopeStyle.Ember => "43×9 capsule-masked lattice · tungsten amber · wide end dissolve"
-        ScopeStyle.GhostMatrix => "43×9 floating phosphor braid · no unlit dot box · faint horizon ticks"
-        ScopeStyle.SilkBraid => "Dual continuous Bezier GPU filaments · soft halo · pure edge fade"
-        ScopeStyle.HorizonLine => "Single precision CRT hairline · reactive center pulse · zero box"
-    }
-}
-
 @repr(C, nopad)
 @derive(Copy, abi.C)
 priv struct ScopeTuning {

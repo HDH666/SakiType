@@ -16,7 +16,6 @@
 #import <string.h>
 #define HK_RING_CAP  256u
 #define HK_RING_MASK (HK_RING_CAP - 1u)
-#define HK_KEY_SPACE 49
 #define HK_KEY_ESCAPE 53
 #define HK_KEY_CHORD_BREAKER 0x44
 #define HK_KEY_CAPS_LOCK 57
@@ -52,7 +51,6 @@ typedef struct SakiHotkey {
     bool                 active_tap;
     MousePress           buttons[32];
     uint8_t              pressed_map[128];
-    uint64_t             picker_swallowed;
     uint64_t             chord_swallowed[4];
     atomic_uint_fast64_t swallow_chords[HK_SWALLOW_MAX];
     atomic_bool          session_active;
@@ -72,14 +70,9 @@ typedef struct SakiHotkey {
     atomic_uint_fast64_t r;
 } SakiHotkey;
 
-static atomic_uintptr_t g_hk_picker_intercept = 0;
 static atomic_bool      g_hk_layout_initialized = false;
 static atomic_uint_fast8_t g_hk_ansi_plain[128];
 static atomic_uint_fast8_t g_hk_ansi_cmd[128];
-
-void saki_mac_hotkey_set_picker_intercept(saki_mac_key_intercept_fn fn) {
-    atomic_store_explicit(&g_hk_picker_intercept, (uintptr_t)fn, memory_order_release);
-}
 
 static bool hk_is_remappable_key(uint16_t kc) {
     return kc <= 50u && kc != 10u && kc != 36u && kc != 48u && kc != 49u;
@@ -232,28 +225,6 @@ static uint64_t hk_map_key_event(SakiHotkey *h, uint64_t kind, int64_t raw_kc, u
     return prev != 0u ? (uint64_t)(prev - 1u) : hk_translate_keycode(raw_kc, mods);
 }
 
-static bool hk_check_picker_intercept(SakiHotkey *h, uint64_t kind, int64_t raw_kc, uint64_t mods) {
-    if (!h->active_tap || (raw_kc != HK_KEY_ESCAPE && raw_kc != HK_KEY_SPACE)) return false;
-    uint64_t bit = 1uLL << (uint64_t)raw_kc;
-    if (kind == 2u) {
-        if ((h->picker_swallowed & bit) != 0uLL) {
-            h->picker_swallowed &= ~bit;
-            return true;
-        }
-        return false;
-    }
-    if (kind == 4u) return (h->picker_swallowed & bit) != 0uLL;
-    if (kind == 1u) {
-        saki_mac_key_intercept_fn fn = (saki_mac_key_intercept_fn)(uintptr_t)atomic_load_explicit(&g_hk_picker_intercept, memory_order_acquire);
-        if (fn && fn(kind, (uint64_t)raw_kc, mods, 1u) != 0u) {
-            h->picker_swallowed |= bit;
-            return true;
-        }
-        h->picker_swallowed &= ~bit;
-    }
-    return false;
-}
-
 // Matches src/hotkey.blood MOD_* left/right bit layout using macOS NX_DEVICE* bits:
 // L_CMD=1<<0, R_CMD=1<<1, L_OPT=1<<2, R_OPT=1<<3, L_CTRL=1<<4, R_CTRL=1<<5, L_SHIFT=1<<6, R_SHIFT=1<<7, FN=1<<8.
 static uint64_t pack_cg_mods(CGEventFlags f) {
@@ -273,16 +244,6 @@ static uint64_t pack_cg_mods(CGEventFlags f) {
     if ((f & kCGEventFlagMaskShift)     && !(m & 0xC0uLL)) m |= (1uLL << 6);
     if (f & kCGEventFlagMaskSecondaryFn)                   m |= (1uLL << 8);
     return m;
-}
-
-static CGEventFlags unpack_cg_mods(uint64_t m) {
-    CGEventFlags f = 0;
-    if (m & 0x03uLL) f |= kCGEventFlagMaskCommand;
-    if (m & 0x0CuLL) f |= kCGEventFlagMaskAlternate;
-    if (m & 0x30uLL) f |= kCGEventFlagMaskControl;
-    if (m & 0xC0uLL) f |= kCGEventFlagMaskShift;
-    if (m & 0x100uLL) f |= kCGEventFlagMaskSecondaryFn;
-    return f;
 }
 
 // bare_mod_spec layout: bits 0..8 = watched allowed mask (0 = none),
@@ -402,7 +363,6 @@ static CGEventRef on_cg_event(CGEventTapProxy proxy, CGEventType type, CGEventRe
         memset(h->buttons, 0, sizeof(h->buttons));
         memset(h->pressed_map, 0, sizeof(h->pressed_map));
         memset(h->chord_swallowed, 0, sizeof(h->chord_swallowed));
-        h->picker_swallowed = 0u;
         if (h->tap) CGEventTapEnable(h->tap, true);
         // Resync physical modifier state so a release missed while disabled never sticks recording on.
         CGEventFlags live = CGEventSourceFlagsState(kCGEventSourceStateHIDSystemState);
@@ -429,7 +389,6 @@ static CGEventRef on_cg_event(CGEventTapProxy proxy, CGEventType type, CGEventRe
         kind = (type == kCGEventKeyUp) ? 2u : (rep ? 4u : 1u);
         int64_t raw_kc = CGEventGetIntegerValueField(ev, kCGKeyboardEventKeycode);
         uint64_t mods = pack_cg_mods(CGEventGetFlags(ev));
-        if (hk_check_picker_intercept(h, kind, raw_kc, mods)) return NULL;
         uint64_t mapped_kc = hk_map_key_event(h, kind, raw_kc, mods);
         push_hk_event(h, kind, mapped_kc, mods);
         if (hk_check_chord_swallow(h, kind, raw_kc, mapped_kc, mods)) return NULL;
@@ -583,16 +542,6 @@ uint64_t saki_mac_hotkey_trusted(void) {
     return (AXIsProcessTrusted() || CGPreflightListenEventAccess()) ? 1u : 0u;
 }
 
-uint64_t saki_mac_hotkey_is_active(uint64_t handle) {
-    SakiHotkey *h = (SakiHotkey *)(uintptr_t)handle;
-    if (!h) return 0u;
-    pthread_mutex_lock(&h->mu);
-    bool active = h->ok && h->active_tap;
-    if (active && h->tap && !CGEventTapIsEnabled(h->tap)) CGEventTapEnable(h->tap, true);
-    pthread_mutex_unlock(&h->mu);
-    return active ? 1u : 0u;
-}
-
 uint64_t saki_mac_hotkey_start(void) {
     SakiHotkey *h = (SakiHotkey *)calloc(1, sizeof(*h));
     if (!h) return 0;
@@ -721,39 +670,6 @@ uint64_t saki_mac_hotkey_reset_caps_lock(uint64_t handle) {
     }
     atomic_store_explicit(&h->last_alpha_on, false, memory_order_release);
     return 1;
-}
-
-static uint64_t post_tagged_key(CGKeyCode key, CGEventFlags flags, CGEventTapLocation location) {
-    if (!AXIsProcessTrusted()) return 0;
-    CGEventSourceRef src = CGEventSourceCreate(kCGEventSourceStatePrivate);
-    if (!src) return 0;
-    CGEventSourceSetLocalEventsSuppressionInterval(src, 0.0);
-    CGEventRef down = CGEventCreateKeyboardEvent(src, key, true);
-    CGEventRef up   = CGEventCreateKeyboardEvent(src, key, false);
-    bool ok = (down && up);
-    if (ok) {
-        CGEventSetFlags(down, flags);
-        CGEventSetFlags(up, flags);
-        CGEventSetIntegerValueField(down, kCGEventSourceUserData, SAKI_SYNTHETIC_EVENT_TAG);
-        CGEventSetIntegerValueField(up,   kCGEventSourceUserData, SAKI_SYNTHETIC_EVENT_TAG);
-        CGEventPost(location, down);
-        CGEventPost(location, up);
-    }
-    if (down) CFRelease(down);
-    if (up) CFRelease(up);
-    CFRelease(src);
-    return ok ? 1u : 0u;
-}
-
-uint64_t saki_mac_hotkey_post_chord_breaker(uint64_t mod_bits) {
-    return post_tagged_key(HK_KEY_CHORD_BREAKER, unpack_cg_mods(mod_bits), kCGHIDEventTap);
-}
-
-// paste.m: the key that types 'z' under Command on the current layout.
-extern CGKeyCode saki_mac_undo_keycode(void);
-
-uint64_t saki_mac_send_undo(void) {
-    return post_tagged_key(saki_mac_undo_keycode(), kCGEventFlagMaskCommand, kCGSessionEventTap);
 }
 
 uint64_t saki_mac_hotkey_poll(uint64_t handle, uint64_t *out_words, uint64_t word_cap) {

@@ -140,7 +140,7 @@ priv struct Palette {
     coral_base: ui.Color
     coral_core: ui.Color
 
-    // Warm tungsten amber variant (`hex-ember` / secondary filament)
+    // Warm tungsten amber variant (`ember` / secondary filament)
     ember_base: ui.Color
     ember_core: ui.Color
     ember_glow: ui.Color

@@ -3,12 +3,7 @@
 
 #include <stdint.h>
 
-// Magic kCGEventSourceUserData marker stamped on every synthetic event posted by Blood Hex
-// (Cmd+V paste, Return, Cmd+Z undo, paced typing, and 0x44 chord-breaker) so the CGEventTap
-// ignores our own synthetic input. Keystrokes (Cmd+V, Return, Cmd+Z, paced typing) are posted at
-// kCGSessionEventTap so they reach keyboard-focused nonactivating NSPanels (#4583) without
-// entering the global HID stream and leaking Command into a simultaneous click (#4849); only the
-// 0x44 chord-breaker stays at kCGHIDEventTap.
+// Preserve the upstream synthetic event marker so the tap ignores our own paste.
 #define SAKI_SYNTHETIC_EVENT_TAG 0x42484558LL
 
 // Truncates `len` to `<= cap` without splitting a UTF-8 multibyte codepoint sequence.
@@ -39,8 +34,6 @@ uint64_t saki_mac_audio_route_gen(void);
 // Packed into 4 u64 words per event: [kind, key_code, mod_bits, t_ns].
 // kind: 1=KeyDown, 2=KeyUp, 3=FlagsChanged, 4=KeyDown(repeat), 5=PointerDown, 6=Drag, 7=Click, 8=CapsLock, 9=MiddleMouse, 10=Reset
 uint64_t saki_mac_hotkey_trusted(void);
-uint64_t saki_mac_hotkey_listen_access(void);
-uint64_t saki_mac_hotkey_is_active(uint64_t handle);
 uint64_t saki_mac_hotkey_has_key_events(uint64_t handle);
 uint64_t saki_mac_hotkey_start(void);
 uint64_t saki_mac_hotkey_stop(uint64_t handle);
@@ -58,11 +51,8 @@ uint64_t saki_mac_hotkey_set_swallow_chords(
     uint64_t c8, uint64_t c9, uint64_t c10, uint64_t c11, uint64_t c12, uint64_t c13, uint64_t c14
 );
 uint64_t saki_mac_hotkey_reset_caps_lock(uint64_t handle);
-uint64_t saki_mac_hotkey_post_chord_breaker(uint64_t mod_bits);
 uint64_t saki_mac_hotkey_poll(uint64_t handle, uint64_t *out_words, uint64_t word_cap);
 uint64_t saki_mac_hotkey_secure_input_active(void);
-typedef uint64_t (*saki_mac_key_intercept_fn)(uint64_t kind, uint64_t key_code, uint64_t mods, uint64_t active_tap);
-void saki_mac_hotkey_set_picker_intercept(saki_mac_key_intercept_fn fn);
 
 // ---- Multi-type NSPasteboard snapshot/restore + layout-aware Cmd+V + frontmost app ----
 uint64_t saki_mac_ax_trusted(void);
@@ -73,7 +63,6 @@ uint64_t saki_mac_pb_drop(uint64_t snap_handle);
 uint64_t saki_mac_pb_write_text(const uint8_t *utf8, uint64_t len);
 uint64_t saki_mac_pb_write_user_text(const uint8_t *utf8, uint64_t len);
 uint64_t saki_mac_send_cmd_v(void);
-uint64_t saki_mac_send_undo(void);
 uint64_t saki_mac_send_return(void);
 uint64_t saki_mac_frontmost_app(uint8_t *bundle_out, uint64_t bundle_cap, int64_t *pid_out, uint64_t pid_cap);
 uint64_t saki_mac_frontmost_app_name(uint8_t *out, uint64_t out_cap);

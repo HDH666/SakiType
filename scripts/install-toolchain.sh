@@ -225,7 +225,7 @@ install_wgpu_native() {
   if [[ "$HOST_OS" != "Linux" || -z "$WGPU_ZIP_NAME" ]]; then
     return 0
   fi
-  if [[ "${BLOOD_HEX_SKIP_WGPU:-0}" == "1" ]]; then
+  if [[ "${SAKITYPE_SKIP_WGPU:-0}" == "1" ]]; then
     return 0
   fi
   local wgpu_dest="$ROOT/.toolchain/wgpu-native-${WGPU_VER}"
