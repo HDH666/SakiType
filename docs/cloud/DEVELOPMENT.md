@@ -64,4 +64,4 @@ BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 check
 
 GitHub 环境 ci-signing 仅允许 main 分支和 v* 标签。SAKITYPE_CI_P12 保存专用 PKCS#12 的 Base64，SAKITYPE_CI_PASSWORD 保存导出密码。resources/ci-signing.sha1 记录公开证书指纹。更换证书会改变应用身份。本地打包保留已配置的开发签名，未配置时使用临时签名。
 
-0.1 的构建 27 通过 main 手动打包，并在原 Release 上替换附件。v0.1 标签保留在构建 26。复现新版时请使用 [0.1 发布说明](https://github.com/HDH666/SakiType/releases/tag/v0.1) 中标注的构建提交。
+SakiType 0.1 构建 27 由 [GitHub Actions](https://github.com/HDH666/SakiType/actions/runs/53067303874) 从提交 `e1ded3d` 手动构建。复现安装包请使用 `v0.1` 标签。如果本地仍保留构建 26 的旧标签，可用 `git fetch public +refs/tags/v0.1:refs/tags/v0.1` 单独更新该标签。
