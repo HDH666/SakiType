@@ -60,7 +60,7 @@ BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 check
 4. 标签构建会重新执行离线测试，用固定 CI 证书签署测试完成的应用。打包脚本检查架构、标识和版本，生成并校验 DMG。独立的 Ubuntu 发布任务下载该次产物，检查 SHA-256 后创建标题为 SakiType 加版本号的 Release。只授予发布任务 contents: write，不需要上传本地证书、令牌或语音配置。
 5. 核对 Release 附件，下载 DMG 和 SHA256SUMS.txt 后执行 `shasum -a 256 -c SHA256SUMS.txt`。从旧开发证书切换到发布证书时可能需要重新授权。维护者在本机与 CI 之间交替安装时应核对应用标识、签名要求和实际监听状态。
 
-本地复查可依次执行 `bash scripts/test.sh` 与 `bash scripts/package-release.sh v0.1`。输出在 `artifacts/0.1/`。打包过程只重新签名副本，不会替换已安装应用。若外部下载临时失败，可在 Actions 重跑失败任务。若发布中断，先检查同名草稿和附件，避免重复发布。
+本地复查可依次执行 `bash scripts/test.sh` 与 `bash scripts/package-release.sh v0.1.1`。输出在 `artifacts/0.1.1/`。打包过程只重新签名副本，不会替换已安装应用。若外部下载临时失败，可在 Actions 重跑失败任务。若发布中断，先检查同名草稿和附件，避免重复发布。
 
 GitHub 环境 ci-signing 仅允许 main 分支和 v* 标签。SAKITYPE_CI_P12 保存专用 PKCS#12 的 Base64，SAKITYPE_CI_PASSWORD 保存导出密码。resources/ci-signing.sha1 记录公开证书指纹。更换证书会改变应用身份。本地打包保留已配置的开发签名，未配置时使用临时签名。
 

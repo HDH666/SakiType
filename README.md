@@ -6,7 +6,7 @@
 
 <p align="center">
   你只管说，祥子来写。<br>
-  <a href="https://github.com/HDH666/SakiType/releases/download/v0.1/SakiType-0.1-arm64.dmg">下载 SakiType 0.1（Apple 芯片）</a> · <a href="https://github.com/HDH666/SakiType/releases/tag/v0.1">发布说明与校验文件</a>
+  <a href="https://github.com/HDH666/SakiType/releases/download/v0.1.1/SakiType-0.1.1-arm64.dmg">下载 SakiType 0.1.1（Apple 芯片）</a> · <a href="https://github.com/HDH666/SakiType/releases/tag/v0.1.1">发布说明与校验文件</a>
 </p>
 
 **SakiType 是一款开源的 macOS 菜单栏语音听写工具。** 把光标放进聊天框、文档或编辑器，按住左边的 **Option** 说话，松开后，识别好的文字就会写到光标处。
@@ -37,7 +37,7 @@
 
 需要 Apple 芯片 Mac 和 macOS 15 或更高版本。打开 DMG，把应用拖进「应用程序」，从那里启动。
 
-**0.1 构建 27** 使用独立的签名和配置目录。安装前请先退出正在运行的版本。首次启动需重新授权和配置听写，已有历史、快捷键和设置不会自动迁移。
+从 SakiType 0.1 升级时，请先退出旧版，再覆盖安装。**0.1.1 构建 30** 沿用原有配置、快捷键和历史记录。尚未手动选择过字幕模式的用户会看到音频点阵。
 
 按提示授予麦克风和辅助功能权限，再从菜单栏打开设置，启用或导入云端识别配置。看到「快捷键监听中」，就可以打开备忘录试一句了。
 
