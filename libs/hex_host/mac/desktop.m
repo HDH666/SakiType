@@ -20,7 +20,7 @@ static NSData *identity, *candidate;
 static uint64_t setupAction;
 static NSStatusItem *item;
 static NSWindow *window;
-static NSTextField *notice;
+static NSTextField *notice, *mediaValue;
 static NSMenuItem *retryItem, *discardItem;
 static NSData *caption;
 static BOOL captionChanged, audioDots;
@@ -166,6 +166,27 @@ static CloudController *controller;
     pop.target=self;
     pop.action=@selector(change:);
     addRow(name,pop);
+}
+- (void)mediaSlider:(NSSlider *)slider {
+    NSInteger percent=lround(slider.doubleValue);
+    [prefs setInteger:percent forKey:@"mediaVolume"];
+    mediaValue.stringValue=[NSString stringWithFormat:@"%ld%%",(long)percent];
+}
+- (void)mediaControls {
+    NSInteger percent=[prefs integerForKey:@"mediaVolume"];
+    NSSlider *slider=[NSSlider sliderWithValue:percent minValue:0 maxValue:100
+        target:self action:@selector(mediaSlider:)];
+    slider.identifier=@"mediaVolume";
+    slider.continuous=YES;
+    slider.accessibilityLabel=tr(@"保留原音量的百分比",@"Percentage of original volume");
+    [slider.widthAnchor constraintEqualToConstant:210].active=YES;
+    mediaValue=label([NSString stringWithFormat:@"%ld%%",(long)percent],13,YES);
+    mediaValue.alignment=NSTextAlignmentRight;
+    [mediaValue.widthAnchor constraintEqualToConstant:45].active=YES;
+    NSStackView *controls=stack(NO,6);
+    [controls addArrangedSubview:slider];
+    [controls addArrangedSubview:mediaValue];
+    addRow(tr(@"听写时保留音量",@"Volume while dictating"),controls);
 }
 - (void)microphones {
     NSPopUpButton *pop=[NSPopUpButton new];
@@ -374,6 +395,7 @@ static CloudController *controller;
         [self microphones];
         [self option:tr(@"保持麦克风常开",@"Keep the mic ready") key:@"warm"];
         [body addArrangedSubview:label(tr(@"常开时，听写包含按键前最多 240 毫秒的声音。按 Esc 取消。",@"When on, include up to 240 ms before pressing. Esc cancels."),12,NO)];
+        [self mediaControls];
         NSStackView *controls=stack(NO,4);
         for (int i=0;i<Accessibility;i++) {
             NSButton *b=[self button:@"" selector:@selector(permissions:)];
@@ -460,7 +482,8 @@ static void updateDictationLabel(NSButton *button, BOOL active) {
 }
 
 static void loadPreferences(void) {
-    [prefs registerDefaults:@{@"shortcut":@(shortcutIndex(-1)),@"spacing":@YES,@"historyEnabled":@YES,@"paragraph":@YES,@"reduce":@YES,@"warm":@NO,@"livePreview":@NO}];
+    [prefs registerDefaults:@{@"shortcut":@(shortcutIndex(-1)),@"spacing":@YES,@"historyEnabled":@YES,@"paragraph":@YES,@"reduce":@YES,@"warm":@NO,@"livePreview":@NO,
+        @"mediaVolume":@20}];
     audioDots=![prefs boolForKey:@"livePreview"];
 }
 
@@ -522,6 +545,7 @@ uint64_t cloud_setting(uint64_t key) {
         }
         case 2: return [prefs boolForKey:@"toggle"];
         case 3: return identity.length && !settingUp;
+        case 4: return MAX(0,MIN(100,[prefs integerForKey:@"mediaVolume"]));
         default: return 0;
     }
 }

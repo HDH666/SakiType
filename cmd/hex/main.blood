@@ -1,6 +1,7 @@
 namespace hex_cmd
 
 priv struct Take {
+    media: Media = Media {}
     input: u64 = 0
     client: Client = Client {}
     recording: bool = false
@@ -30,6 +31,7 @@ priv fn release_input(mut t: Take) needs { hex_host.Desktop } {
 }
 
 priv fn reset(mut t: Take, code: u64) needs { hex_host.Desktop, hex_host.CloudIO } {
+    t.media.stop()
     t.client.close()
     t.tail = hex.ReleaseTail.new()
     t.recording = false
@@ -99,6 +101,7 @@ priv fn start_take(mut t: Take, retry: bool) needs { hex_host.Desktop, hex_host.
         }
         t.sinc = hex_dsp.ClipResampler16k.for_rate(rate)
         t.linear = hex_dsp.LinearResampler.new(rate, 16_000)
+        if t.media.begin() { t.pre.clear() }
         seed_capture(mut t, rate.to_u64(), hex_host.Desktop.now())
     }
     let start = hex_host.Desktop.start_asr(if retry { 1 } else { 0 })
@@ -169,6 +172,7 @@ priv fn finish_take(mut t: Take) needs { hex_host.Desktop, hex_host.CloudIO } {
     capture(mut t)
     if !t.recording { return }
     t.recording = false
+    t.media.stop()
     if hex_host.Desktop.setting(0) == 0 { release_input(mut t) }
     if t.pcm.len() < t.prefix + 800 {
         reset(mut t, 0)
@@ -195,10 +199,11 @@ priv fn loop_app() needs { ui.WindowHost, std.sys.Fs, hex_host.Desktop, hex_host
     let words: [u64; 4] = [0; 4]
     let text: [u8; 262144] = [0; 262144]
     loop {
-        let event = hud.poll(setup.socket != 0 || t.client.socket != 0 || t.input != 0)
+        let event = hud.poll(t.media.duration != 0 || setup.socket != 0 || t.client.socket != 0 || t.input != 0)
         let action = hex_host.Desktop.next_event(event)
         if action == 9 { break }
         let now = hex_host.Desktop.now()/1000000
+        t.media.tick(now)
         if action >= 20 && action <= 22 {
             setup.begin(action,0,now) catch { _ => {
                 setup.close()
@@ -275,8 +280,9 @@ priv fn loop_app() needs { ui.WindowHost, std.sys.Fs, hex_host.Desktop, hex_host
         let _ = hex_host.Desktop.active(hk, if t.client.socket != 0 { 1 } else { 0 })
     }
     setup.close()
-    hud.close()
     reset(mut t, 0)
+    t.media.restore_now()
+    hud.close()
     release_input(mut t)
     if hk != 0 { let _ = hex_host.Desktop.stop_keys(hk) }
 }

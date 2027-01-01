@@ -76,6 +76,24 @@ int main(void) {
         prefs=[[NSUserDefaults alloc] initWithSuiteName:suite];
         loadPreferences();
         assert(audioDots && ![prefs boolForKey:@"livePreview"]);
+        assert(cloud_setting(4)==20);
+        body=stack(YES,11);
+        [controller mediaControls];
+        NSStackView *mediaRow=(NSStackView *)body.arrangedSubviews.lastObject;
+        NSStackView *controls=(NSStackView *)mediaRow.arrangedSubviews.lastObject;
+        assert(controls.arrangedSubviews.count==2);
+        NSSlider *slider=(NSSlider *)controls.arrangedSubviews.firstObject;
+        assert(slider.minValue==0 && slider.maxValue==100 && slider.integerValue==20);
+        assert([mediaValue.stringValue isEqual:@"20%"]);
+        for (NSNumber *value in @[@0,@100,@37]) {
+            slider.integerValue=value.integerValue;
+            [slider sendAction:slider.action to:slider.target];
+            assert(cloud_setting(4)==value.unsignedLongLongValue);
+            assert([mediaValue.stringValue isEqual:[value.stringValue stringByAppendingString:@"%"]]);
+        }
+        prefs=[[NSUserDefaults alloc] initWithSuiteName:suite];
+        loadPreferences();
+        assert(cloud_setting(4)==37);
         assert([formatOutput(@"  第一句。第二句。 \n") isEqual:@"第一句。第二句"]);
         assert([formatOutput(@"问号？") isEqual:@"问号？"]);
         assert([formatOutput(@"Hello.") isEqual:@"Hello."]);
