@@ -1,19 +1,17 @@
 name: 构建与发布
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: macos-26
-    environment: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'ci-signing' || 'unsigned-tests' }}
+    environment: ci-signing
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -25,7 +23,7 @@ jobs:
           test "$(uname -m)" = arm64
           version=$(plutil -extract CFBundleShortVersionString raw resources/Info.plist)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             test "$GITHUB_REF_NAME" = "v$version"
             test -s "docs/releases/$version.md"
           fi
@@ -42,7 +40,6 @@ jobs:
       - name: 离线测试与应用构建
         run: bash scripts/test.sh
       - name: 使用固定 CI 证书签名
-        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         env:
           HEX_CLOUD_CI_P12: ${{ secrets.HEX_CLOUD_CI_P12 }}
           HEX_CLOUD_CI_PASSWORD: ${{ secrets.HEX_CLOUD_CI_PASSWORD }}
@@ -52,7 +49,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.value }}
         run: |
           bash scripts/package-release.sh "v$VERSION"
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             cp "docs/releases/$VERSION.md" "artifacts/$VERSION/notes.md"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

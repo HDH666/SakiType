@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$RUNNER_ENVIRONMENT" == github-hosted && "$RUNNER_OS" == macOS ]]
-[[ "$GITHUB_EVENT_NAME" != pull_request && ( "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/tags/v* ) ]]
+[[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/tags/v* ||
+       "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
 : "${HEX_CLOUD_CI_P12:?缺少 CI 证书}" "${HEX_CLOUD_CI_PASSWORD:?缺少证书密码}"
 umask 077
 dir=$(mktemp -d "$RUNNER_TEMP/hex-sign.XXXXXX")
