@@ -13,6 +13,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-26
+    environment: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'ci-signing' || 'unsigned-tests' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -40,6 +41,12 @@ jobs:
           bash scripts/bootstrap.sh
       - name: 离线测试与应用构建
         run: bash scripts/test.sh
+      - name: 使用固定 CI 证书签名
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        env:
+          HEX_CLOUD_CI_P12: ${{ secrets.HEX_CLOUD_CI_P12 }}
+          HEX_CLOUD_CI_PASSWORD: ${{ secrets.HEX_CLOUD_CI_PASSWORD }}
+        run: bash scripts/ci-sign.sh
       - name: 打包并校验
         env:
           VERSION: ${{ steps.version.outputs.value }}

@@ -16,7 +16,14 @@ app="$stage/image/Hex Cloud.app"
 ditto "$source_app" "$app"
 [[ "$(lipo -archs "$app/Contents/MacOS/hex-cloud")" == arm64 ]]
 [[ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" == app.hexcloud.dictation ]]
-codesign --force --sign - --timestamp=none "$app"
+if [[ "${GITHUB_ACTIONS:-}" == true && ( "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/tags/v* ) ]]; then
+    fingerprint=$(cat resources/ci-signing.sha1)
+    [[ "$fingerprint" =~ ^[A-F0-9]{40}$ ]]
+    codesign --verify -R="identifier \"app.hexcloud.dictation\" and certificate leaf = H\"$fingerprint\"" "$app"
+    codesign -dr - "$app"
+else
+    codesign --force --sign - --timestamp=none "$app"
+fi
 codesign --verify --deep --strict --verbose=2 "$app"
 ln -s /Applications "$stage/image/Applications"
 name="Hex-Cloud-$version-arm64.dmg"

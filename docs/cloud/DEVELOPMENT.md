@@ -57,7 +57,9 @@ BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 check
 1. 更新 `resources/Info.plist` 的短版本号和递增构建号，准备 `docs/releases/<版本号>.md`，同步 README、计划和验收记录。
 2. 将变更推送到 HDH666/Hex-Cloud 的 main，检查 Actions 的 build 任务。发布前确认标签指向通过测试的公开提交。此开发工作区的公开远端名为 public，origin 指向上游。
 3. 以 0.1.3 为例，在确认目标提交后执行 `git tag -a v0.1.3 public/main -m '发布 Hex Cloud 0.1.3'`，再执行 `git push public refs/tags/v0.1.3`。不要重复使用已发布的版本号。
-4. 标签构建会重新执行离线测试，复制测试包并使用临时签名。打包脚本检查架构、标识和版本，生成并校验 DMG。独立的 Ubuntu 发布任务下载该次产物，检查 SHA-256 后创建标题为 Hex Cloud 加版本号的 Release。只授予发布任务 contents: write，不需要上传本地证书、令牌或语音配置。
-5. 核对 Release 附件，下载 DMG 和 SHA256SUMS.txt 后执行 `shasum -a 256 -c SHA256SUMS.txt`。临时签名无法沿用开发机的证书身份。日常本地构建仍使用本机原签名配置。
+4. 标签构建会重新执行离线测试，用固定 CI 证书签署测试完成的应用。打包脚本检查架构、标识和版本，生成并校验 DMG。独立的 Ubuntu 发布任务下载该次产物，检查 SHA-256 后创建标题为 Hex Cloud 加版本号的 Release。只授予发布任务 contents: write，不需要上传本地证书、令牌或语音配置。
+5. 核对 Release 附件，下载 DMG 和 SHA256SUMS.txt 后执行 `shasum -a 256 -c SHA256SUMS.txt`。CI 与开发机使用不同证书，切换时可能需要重新授权。日常本地构建仍使用本机原签名配置。
 
 本地复查可依次执行 `bash scripts/test.sh` 与 `bash scripts/package-release.sh v0.1.3`。输出在 `artifacts/0.1.3/`。打包过程只重新签名副本，不会替换已安装应用。若外部下载临时失败，可在 Actions 重跑失败任务。若发布中断，先检查同名草稿和附件，避免重复发布。
+
+GitHub 环境 ci-signing 限制为 main 分支和 v* 标签。HEX_CLOUD_CI_P12 保存专用 PKCS#12 的 Base64，HEX_CLOUD_CI_PASSWORD 保存导出密码。resources/ci-signing.sha1 记录公开证书指纹。更换证书会改变应用身份。拉取请求和本地打包脚本使用临时签名副本。
