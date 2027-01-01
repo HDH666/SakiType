@@ -62,7 +62,7 @@ HC-02 沿用 Voice Buddy 的文件格式。应用在自己的 Application Suppor
 
 ## D10　HC-13 共用浮窗
 
-原生设置保存 livePreview 偏好，随 HUD 状态传递是否使用点阵。Blood 在同一窗口切换 Live Words 和 HexPearl，不重建识别会话。切换时清除旧字幕布局，退场沿用上一帧样式。系统玻璃不可用时用 Metal 胶囊底色。打开流式字幕即可回到原显示方式。
+原生设置通过 NSUserDefaults 注册 livePreview 默认值 NO，不覆盖已保存的选择，随 HUD 状态传递是否使用点阵。Blood 在同一窗口切换 Live Words 和 HexPearl，不重建识别会话。切换时清除旧字幕布局，退场沿用上一帧样式。系统玻璃不可用时用 Metal 胶囊底色。打开流式字幕即可回到原显示方式。
 
 ## D11　HC-14 依赖精简
 

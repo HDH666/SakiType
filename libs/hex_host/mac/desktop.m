@@ -459,11 +459,15 @@ static void updateDictationLabel(NSButton *button, BOOL active) {
     button.accessibilityLabel=active ? tr(@"SakiType 正在录音",@"SakiType recording") : @"SakiType";
 }
 
+static void loadPreferences(void) {
+    [prefs registerDefaults:@{@"shortcut":@(shortcutIndex(-1)),@"spacing":@YES,@"historyEnabled":@YES,@"paragraph":@YES,@"reduce":@YES,@"warm":@NO,@"livePreview":@NO}];
+    audioDots=![prefs boolForKey:@"livePreview"];
+}
+
 void cloud_init(void) {
     @autoreleasepool {
         prefs=NSUserDefaults.standardUserDefaults;
-        [prefs registerDefaults:@{@"shortcut":@(shortcutIndex(-1)),@"spacing":@YES,@"historyEnabled":@YES,@"paragraph":@YES,@"reduce":@YES,@"warm":@NO,@"livePreview":@YES}];
-        audioDots=![prefs boolForKey:@"livePreview"];
+        loadPreferences();
         history=[prefs arrayForKey:@"history"] ?: @[];
         BOOL missing=NO;
         NSData *saved=loadVoiceConfig(voiceDirectory(),&missing);

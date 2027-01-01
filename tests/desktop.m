@@ -55,7 +55,8 @@ int main(void) {
         assert(memcmp(buf,"您好",6)==0);
         NSString *suite=NSUUID.UUID.UUIDString;
         prefs=[[NSUserDefaults alloc] initWithSuiteName:suite];
-        [prefs registerDefaults:@{@"livePreview":@YES}];
+        loadPreferences();
+        assert(audioDots && ![prefs boolForKey:@"livePreview"]);
         assert([formatOutput(@"  第一句。第二句。 \n") isEqual:@"第一句。第二句"]);
         assert([formatOutput(@"问号？") isEqual:@"问号？"]);
         assert([formatOutput(@"Hello.") isEqual:@"Hello."]);
@@ -83,10 +84,7 @@ int main(void) {
         [controller refresh];
         NSStackView *rowPreview=(NSStackView *)body.arrangedSubviews[3];
         NSSwitch *toggle=(NSSwitch *)rowPreview.arrangedSubviews.lastObject;
-        assert([toggle.identifier isEqual:@"livePreview"] && toggle.state==NSControlStateValueOn);
-        toggle.state=NSControlStateValueOff;
-        [controller change:toggle];
-        assert(![prefs boolForKey:@"livePreview"] && !action);
+        assert([toggle.identifier isEqual:@"livePreview"] && toggle.state==NSControlStateValueOff);
         setCaption(@"隐藏的草稿");
         assert(cloud_hud(info,5,buf,sizeof(buf))==0 && info[4]==1 && info[3]==0);
         hudMode=2;
@@ -97,9 +95,13 @@ int main(void) {
         assert(toggle.state==NSControlStateValueOff);
         toggle.state=NSControlStateValueOn;
         [controller change:toggle];
+        prefs=[[NSUserDefaults alloc] initWithSuiteName:suite];
+        loadPreferences();
+        assert([prefs boolForKey:@"livePreview"] && !audioDots && !action);
         assert(cloud_hud(info,5,buf,sizeof(buf))==15 && info[4]==0);
         toggle.state=NSControlStateValueOff;
         [controller change:toggle];
+        assert(![prefs boolForKey:@"livePreview"] && audioDots && !action);
         showToast(@"错误提示");
         assert(cloud_hud(info,5,buf,sizeof(buf))==12 && info[4]==0 && info[0]==3);
         [prefs removePersistentDomainForName:suite];
