@@ -4,13 +4,15 @@
 
 ## 下载安装
 
-[下载 Hex Cloud 0.1.2（DMG）](https://github.com/HDH666/Hex-Cloud/releases/download/v0.1.2/Hex-Cloud-0.1.2-arm64.dmg) · [发布说明和 SHA-256 校验文件](https://github.com/HDH666/Hex-Cloud/releases/tag/v0.1.2)
+[下载 Hex Cloud 0.1.3（DMG）](https://github.com/HDH666/Hex-Cloud/releases/download/v0.1.3/Hex-Cloud-0.1.3-arm64.dmg) · [发布说明和 SHA-256 校验文件](https://github.com/HDH666/Hex-Cloud/releases/tag/v0.1.3)
+
+在菜单栏打开设置，应用名旁会显示版本号与构建号。本版为 **v0.1.3 · 构建 18**。
 
 在「设置 → 输出」中关闭「流式字幕」，就能切换到随声音变化的像素点阵。默认开启字幕，两种模式都在松开快捷键后输入最终文字。
 
 需要 Apple 芯片 Mac 和 macOS 15 或更高版本。升级前先从菜单栏退出旧版。打开 DMG，将 Hex Cloud 拖入 Applications，再从“应用程序”启动。安装包已包含运行所需的库，无需安装开发工具。
 
-此版本使用本地自签名，未经 Apple 公证，macOS 可能阻止首次打开。请先核对下载来源与校验值，确认信任后再参考 [Apple 的打开说明](https://support.apple.com/zh-cn/102445)。无需关闭系统安全保护。
+从 0.1.3 起，安装包由 GitHub Actions 构建，使用临时签名，未经 Apple 公证。macOS 可能拦截首次启动，升级后也可能需要重新授权麦克风和辅助功能。请先核对下载来源与校验值，确认信任后再参考 [Apple 的打开说明](https://support.apple.com/zh-cn/102445)。无需关闭系统安全保护。
 
 ## 使用
 
@@ -21,7 +23,11 @@
 - 默认本机保留最近 100 条文字，可关闭后续保存。已保存的记录可单条删除。
 - 这是社区客户端，未验证长期服务可用性。当前目标为 macOS 15 及以上。
 
+下载 DMG 和 SHA256SUMS.txt 后，在下载目录执行 `shasum -a 256 -c SHA256SUMS.txt`，应显示安装包文件名和 OK。
+
 ## 开发
+
+[构建记录](https://github.com/HDH666/Hex-Cloud/actions/workflows/release.yml) · [0.1.3 更新说明](docs/releases/0.1.3.md)
 
 公开仓库从 0.1.0 的源码快照开始。开发记录中的早期本地提交号、分支和回退包仅用于追溯原开发环境。
 
