@@ -68,9 +68,6 @@ static void showToast(NSString *s) {
 - (void)shortcutPicker {
     [self pick:tr(@"听写快捷键",@"Shortcut") key:@"shortcut" values:@[shortcutNames(0),shortcutNames(1),shortcutNames(2),shortcutNames(3)]];
 }
-- (void)editOutputRule:(id)sender {
-    [[OutputRuleEditor new] present:self.window];
-}
 - (void)command:(id)sender {
     action = [sender tag];
     saki_mac_wake_ui();

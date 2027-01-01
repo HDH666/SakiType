@@ -31,7 +31,6 @@ void addRow(NSStackView *container, NSString *title, NSView *control);
 
 @interface CloudController (Actions)
 - (void)command:(id)sender;
-- (void)editOutputRule:(id)sender;
 - (void)change:(NSControl *)c;
 - (void)setup:(NSButton *)sender;
 - (void)shortcutPicker;

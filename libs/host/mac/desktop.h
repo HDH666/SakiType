@@ -30,7 +30,7 @@ static NSString *formatOutput(NSString *text) {
         }
     }
     text=[text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    NSDictionary *rule=outputRule();
+    NSDictionary *rule=outputRule(prefs);
     if (!text.length || ![rule[@"enabled"] boolValue]) return text;
     return replaceOutput(text,rule[@"pattern"],rule[@"replacement"]) ?: text;
 }
