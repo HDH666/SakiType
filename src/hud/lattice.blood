@@ -1,7 +1,7 @@
 /// Cached SDF dot-matrix lattice and fast `pow(x, 0.60)` LUT for 120 Hz HUD and Appearance
 /// preview rendering. Avoids per-frame `rounded_box_sdf`, edge `smoothstep`, `sqrt`, and
 /// `f64`-promoted `std.f32.pow` calls across static pill dimensions.
-namespace hex
+namespace core
 
 /// 129-entry lookup table for `u^1.2` over `u in [0, 1]`. Indexed by `u = sqrt(x)`, this
 /// yields `x^0.60` with max absolute error < 1.5e-4 across `[0, 1]` (single `fsqrt` + lerp).
@@ -78,7 +78,7 @@ pub struct DotLatticeCache {
 priv fn dot_style_tag(style: ScopeStyle) -> u8 {
     match style {
         ScopeStyle.GhostMatrix => 1u8
-        ScopeStyle.HexEmber => 2u8
+        ScopeStyle.Ember => 2u8
         _ => 0u8
     }
 }
@@ -124,10 +124,10 @@ priv fn fill_dot_lattice(style: ScopeStyle, u: HudUniforms, fill_glass: bool, mu
     let row_mid = (rows - 1).to_f32() * 0.5
     let mid_row = rows / 2
     let is_ghost = style is .GhostMatrix
-    let is_ember = style is .HexEmber
+    let is_ember = style is .Ember
     let mask_hi: f32 = if is_ghost { 5.4 } else if is_ember { 4.6 } else { 3.8 }
-    let inv_hx = 1.0 / hex_dsp.f32_max(hx, 1.0)
-    let inv_hy = 1.0 / hex_dsp.f32_max(hy, 1.0)
+    let inv_hx = 1.0 / dsp.f32_max(hx, 1.0)
+    let inv_hy = 1.0 / dsp.f32_max(hy, 1.0)
     let n: u64 = 0
 
     for j in 0..rows {
@@ -205,14 +205,14 @@ priv fn DotLatticeCache.warm(mut c: DotLatticeCache, style: ScopeStyle, u: HudUn
 }
 
 priv fn warm_hud_dot_lattice(mut scope: DotScope, style: ScopeStyle, u: HudUniforms) {
-    if style is .HexPearl || style is .HexEmber || style is .GhostMatrix {
+    if style is .Pearl || style is .Ember || style is .GhostMatrix {
         scope.lattice.warm(style, u, false)
     }
 }
 
 priv fn warm_preview_dot_lattices(mut scope: DotScope) {
     let u = scope.uniforms(2.0)
-    scope.lattice.warm(.HexPearl, u, false)
-    scope.lattice.warm(.HexEmber, u, false)
+    scope.lattice.warm(.Pearl, u, false)
+    scope.lattice.warm(.Ember, u, false)
     scope.lattice.warm(.GhostMatrix, u, false)
 }

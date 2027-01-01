@@ -1,4 +1,4 @@
-#include "../libs/hex_host/mac/access.h"
+#include "../libs/host/mac/access.h"
 #include <assert.h>
 
 int main(void) {

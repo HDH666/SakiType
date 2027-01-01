@@ -1,0 +1,126 @@
+namespace cloud_asr
+
+/// The endpoint must match saved profiles and the signed HOST header.
+pub const SERVICE_HOST: str = "wetype.weixin.qq.com"
+
+pub struct Bad {}
+pub struct Config {
+    pub uin: u64 = 0
+    pub os: u64 = 5
+    pub package_type: u64 = 3
+    pub scene: u64 = 2
+    pub path: str = ""
+    pub device: str = ""
+    pub token: str = ""
+    pub model: str = "Mac14,3"
+    pub name: str = ""
+    pub version: str = "2.2.0(617)"
+    pub system: str = "15.6.1"
+    pub debug: str = "0"
+    pub has_debug: bool = true
+    pub sign: str = ""
+    pub bootstrap: str = ""
+}
+
+pub fn decimal(n: u64) -> str {
+    let s: str = ""
+    s.push_u64(n)
+    s
+}
+
+priv fn string(v: std.json.Value, key: str) -> str fails { Bad } {
+    let field = v.get(key) catch { _ => fail Bad {} }
+    if field.as_str() is .Some(s) {
+        let bytes: [u8] = s
+        if bytes.len > 16384 { fail Bad {} }
+        for i in 0..bytes.len {
+            if bytes[i] < 32 || bytes[i] == 127 ||
+                (bytes[i] == 194 && i+1 < bytes.len && bytes[i+1] < 160) { fail Bad {} }
+        }
+        return s
+    }
+    fail Bad {}
+}
+
+priv fn number(v: std.json.Value, key: str) -> u64 fails { Bad } {
+    let field = v.get(key) catch { _ => fail Bad {} }
+    if field.as_u64() is .Some(n) { return n }
+    let s = string(v,key)?
+    let bytes: [u8] = s
+    for b in bytes { if b < 48 || b > 57 { fail Bad {} } }
+    std.text.parse_u64(s) catch { _ => fail Bad {} }
+}
+
+pub fn parse(data: [u8]) -> Config fails { Bad } {
+    if data.len == 0 || data.len > 1048576 { fail Bad {} }
+    let root = std.json.Value.parse_bytes(data) catch { _ => fail Bad {} }
+    let v = root.get("configuration") catch { _ => root.clone() }
+    if string(v,"host")? != SERVICE_HOST { fail Bad {} }
+    let c = Config {
+        uin: number(v,"uin")?, os: number(v,"os_type")?,
+        package_type: number(v,"package_type")?, scene: number(v,"scene")?,
+        device: string(v,"device_code")?, token: string(v,"device_token")?,
+        model: string(v,"device_model_id")?, name: string(v,"user_device_name")?,
+        version: string(v,"version")?, system: string(v,"system_version")?,
+        sign: string(v,"sign_key")?, bootstrap: string(v,"bootstrap_aes_key")?
+    }
+    let n = std.text.len(c.bootstrap)
+    if c.uin == 0 || c.device == "" || c.sign == "" || c.version == "" ||
+        (n != 16 && n != 24 && n != 32) { fail Bad {} }
+    if v.get_view("websocket_path") is .Some(_) { c.path = string(v,"websocket_path")? }
+    if c.path != "" && c.path != "/ppp" { fail Bad {} }
+    c.has_debug = v.get_view("use_debug_net") is .Some(_)
+    if c.has_debug {
+        c.debug = string(v,"use_debug_net")?
+        if std.text.len(c.debug) > 1024 { fail Bad {} }
+    }
+    if v.get_view("voice_options") is .Some(o) {
+        if !o.is_object() { fail Bad {} }
+        for key in ["polish","traditional","paragraph","reduceRedundancy"] {
+            if o.get_view(key) is .Some(f) && !f.is_bool() { fail Bad {} }
+        }
+        for key in ["phaseA","phaseB"] {
+            if o.get_view(key) is .Some(f) {
+                let ms = f.as_f64() ?? 0.0
+                if !(ms > 0.0 && ms <= 60000.0) { fail Bad {} }
+            }
+        }
+    }
+    c
+}
+
+/// Compatibility constants from Voice Buddy's public registration profile.
+pub fn fresh(seed: [u8]) -> Config fails { Bad } {
+    if seed.len != 15 { fail Bad {} }
+    let c = Config { sign: "zN7rB3bL4pO8jW1o", bootstrap: "D4Y5U3Y2M0C0T7N4P1P7O2N6E1I2Y1U6" }
+    let prefix = "MAC"
+    let h = std.enc.hex_str(seed)
+    let b: [u8] = h
+    prefix.push_utf8(b[0..17]) catch { _ => fail Bad {} }
+    prefix.push_utf8(b[18..30]) catch { _ => fail Bad {} }
+    let material = prefix.clone()
+    material.push(c.sign)
+    prefix.push(std.enc.hex_str_in(std.crypto.md5(material),.Upper))
+    c.device = prefix
+    c
+}
+
+pub fn saved(c: Config) -> str {
+    let o = std.json.object()
+    o.push("host", .Str { value: SERVICE_HOST })
+    o.push("websocket_path", .Str { value: c.path.clone() })
+    o.push("device_code", .Str { value: c.device.clone() })
+    o.push("device_token", .Str { value: c.token.clone() })
+    o.push("device_model_id", .Str { value: c.model.clone() })
+    o.push("user_device_name", .Str { value: c.name.clone() })
+    o.push("version", .Str { value: c.version.clone() })
+    o.push("system_version", .Str { value: c.system.clone() })
+    o.push("sign_key", .Str { value: c.sign.clone() })
+    o.push("bootstrap_aes_key", .Str { value: c.bootstrap.clone() })
+    if c.has_debug { o.push("use_debug_net", .Str { value: c.debug.clone() }) }
+    o.push("uin", std.json.Value.from_u64(c.uin))
+    o.push("os_type", std.json.Value.from_u64(c.os))
+    o.push("package_type", std.json.Value.from_u64(c.package_type))
+    o.push("scene", std.json.Value.from_u64(c.scene))
+    o.finish().encode()
+}

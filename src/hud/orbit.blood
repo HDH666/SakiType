@@ -1,4 +1,4 @@
-namespace hex
+namespace core
 
 /// Position + velocity of one critically damped spring.
 @derive(Copy)
@@ -25,19 +25,19 @@ pub fn Spring.step(mut s: Spring, target: f32, omega: f32, dt: f32) -> bool {
 }
 
 priv fn live_voice_reactivity(glow_fast: f32, fast_level: f32) -> (f32, f32) {
-    let raw = hex_dsp.f32_max(glow_fast * 1.18, fast_level * 1.12)
-    let gated = hex_dsp.f32_clamp((raw - 0.035) / 0.965, 0.0, 1.0)
-    let p = hex_dsp.f32_clamp(fast_level * 1.30, 0.0, 1.0)
+    let raw = dsp.f32_max(glow_fast * 1.18, fast_level * 1.12)
+    let gated = dsp.f32_clamp((raw - 0.035) / 0.965, 0.0, 1.0)
+    let p = dsp.f32_clamp(fast_level * 1.30, 0.0, 1.0)
     (gated, p)
 }
 
 /// Smooth exponential filter helper (`tau` seconds).
 @budget(max_heap_allocs: 0)
 priv fn exp_chase(cur: f32, target: f32, dt: f32, tau_up: f32, tau_dn: f32) -> f32 {
-    let clamped_dt = hex_dsp.f32_clamp(dt, 0.0, 0.05)
+    let clamped_dt = dsp.f32_clamp(dt, 0.0, 0.05)
     let tau = if target > cur { tau_up } else { tau_dn }
     let k = clamped_dt / (tau + clamped_dt)
-    hex_dsp.f32_clamp(cur + (hex_dsp.f32_clamp(target, 0.0, 1.0) - cur) * k, 0.0, 1.0)
+    dsp.f32_clamp(cur + (dsp.f32_clamp(target, 0.0, 1.0) - cur) * k, 0.0, 1.0)
 }
 
 /// Silky liquid optical envelope (75 ms attack / 260 ms release) for smooth vocal body glow.
@@ -53,7 +53,7 @@ priv fn step_optic_syllable(mut fast: f32, mut slow: f32, target: f32, dt: f32) 
     fast = exp_chase(fast, target, dt, 0.022, 0.105)
     slow = exp_chase(slow, target, dt, 0.220, 0.460)
     let diff = fast - 0.52 * slow
-    hex_dsp.f32_clamp(diff * 2.15, 0.0, 1.0)
+    dsp.f32_clamp(diff * 2.15, 0.0, 1.0)
 }
 /// Perimeter-wrap orbital clock:
 /// - Calm in silence, visibly accelerates while speaking (`gain_v` + `gain_p`).
@@ -102,7 +102,7 @@ priv fn WrapOrbit.flash(o: WrapOrbit) -> f32 {
 /// light back to Live Words, retaining one phase and the existing wrap.
 @budget(max_heap_allocs: 0)
 pub fn WrapOrbit.step_words(mut o: WrapOrbit, dt: f32, mic: f32, dock: bool) {
-    let cdt = hex_dsp.f32_clamp(dt, 0.0, 0.05)
+    let cdt = dsp.f32_clamp(dt, 0.0, 0.05)
     o.age = ui.clamp01(o.age + cdt)
     let input = ui.clamp01(mic)
     let drive = input * (0.17 + 0.83 * input)
@@ -135,9 +135,9 @@ priv fn WrapOrbit.step(
 ) {
     let full_wrap = mode is .FullWrap
     let turn: f32 = 6.283185307
-    let cdt = hex_dsp.f32_clamp(dt, 0.0, 0.05)
-    let v = hex_dsp.f32_clamp(voice, 0.0, 1.0)
-    let p = hex_dsp.f32_clamp(pulse, 0.0, 1.0)
+    let cdt = dsp.f32_clamp(dt, 0.0, 0.05)
+    let v = dsp.f32_clamp(voice, 0.0, 1.0)
+    let p = dsp.f32_clamp(pulse, 0.0, 1.0)
     if !want_dock {
         o.docked = false
         let want_v = (1.35 + 4.40 * v + 4.80 * p) * speed_scale
@@ -164,7 +164,7 @@ priv fn WrapOrbit.step(
     o.angle = sp.x
     o.vel = sp.v
     let dist = std.f32.abs(o.target - o.angle)
-    let landed = 1.0 - hex_dsp.f32_clamp(dist / 1.85, 0.0, 1.0)
+    let landed = 1.0 - dsp.f32_clamp(dist / 1.85, 0.0, 1.0)
     let smooth_land = landed * landed * (3.0 - 2.0 * landed)
     o.dock_t = exp_chase(o.dock_t, smooth_land, cdt, 0.055, 0.12)
 }
@@ -176,12 +176,12 @@ priv fn unified_glass_pose(mode: HudMode, base_w: f32, pose: HudMotionPose) -> H
     if mode is .Hidden {
         let sy_t = ui.clamp01((1.0 - pose.sy) / 0.24)
         let op_t = ui.clamp01(1.0 - pose.op)
-        let ex = hex_dsp.f32_max(sy_t, op_t)
+        let ex = dsp.f32_max(sy_t, op_t)
         if base_w <= LIVE_CAP_H + 1.0 {
             let s = 1.0 - 0.14 * ex
             return HudMotionPose { sx: s, sy: s, ..pose }
         }
-        let inset_x = hex_dsp.f32_clamp(base_w * 0.02, 0.0, 7.0) * ex
+        let inset_x = dsp.f32_clamp(base_w * 0.02, 0.0, 7.0) * ex
         let sx = (base_w - inset_x * 2.0) / base_w
         let sy = 1.0 - 0.06 * ex
         return HudMotionPose { sx: sx, sy: sy, ..pose }
@@ -202,7 +202,7 @@ priv fn unified_orb_capsule_rect(
 ) -> ui.Rect {
     let max_w = col_w - 28.0
     let target_w = if cap.words.len() > 0 {
-        hex_dsp.f32_clamp(cap.capsule_w, LIVE_CAP_H, max_w)
+        dsp.f32_clamp(cap.capsule_w, LIVE_CAP_H, max_w)
     } else {
         LIVE_CAP_H
     }

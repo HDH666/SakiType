@@ -1,4 +1,4 @@
-#import "../libs/hex_host/mac/voice_config.h"
+#import "../libs/host/mac/voice_config.h"
 #include <assert.h>
 
 int main(void) { @autoreleasepool {

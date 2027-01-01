@@ -1,0 +1,74 @@
+namespace core
+
+test "左 Option 按下仅启动一次，松开才结束" {
+    let s = Shortcut {}
+    assert s.step(3,58,4,1,4,false,false) is .Start
+    assert s.step(3,58,4,2,4,false,true) is .Ignore
+    assert s.step(3,58,0,3,4,false,true) is .Release
+    assert s.step(3,58,0,4,4,false,false) is .Ignore
+    assert s.step(3,61,8,5,4,false,false) is .Ignore
+}
+
+test "组合键取消，不在其他修饰键先释放时重新触发" {
+    let s = Shortcut {}
+    assert s.step(3,58,4,1,4,false,false) is .Start
+    assert s.step(3,55,5,2,4,false,true) is .Cancel
+    assert s.step(3,55,4,3,4,false,false) is .Ignore
+    assert s.step(3,58,0,4,4,false,false) is .Ignore
+    assert s.step(3,58,4,5,4,false,false) is .Start
+    assert s.step(1,53,4,6,4,false,true) is .Cancel
+}
+
+test "松键后短暂收尾，有后续语音时最多延长到 420 毫秒" {
+    let r = ReleaseTail {}
+    r.begin(1_000_000_000)
+    assert !r.due(1_159_000_000)
+    assert r.due(1_160_000_000)
+    r.observe(1_150_000_000,960,-24.0)
+    assert !r.due(1_200_000_000)
+    r.observe(1_390_000_000,960,-24.0)
+    assert r.due(1_420_000_000)
+}
+
+test "停顿后松键仅收尾 50 毫秒" {
+    let r = ReleaseTail {}
+    r.observe(1,1920,-84.0)
+    r.begin(100_000_000)
+    assert !r.due(149_000_000)
+    assert r.due(150_000_000)
+}
+
+test "松键收尾时重按续录，第二次松键重新计时" {
+    let s = Shortcut.new()
+    let r = ReleaseTail.new()
+    assert !r.resume()
+    assert s.step(3,58,4,1,4,false,false) is .Start
+    assert s.step(3,58,0,2,4,false,true) is .Release
+    r.observe(2,1920,-80.0)
+    r.begin(2)
+    assert s.step(3,58,4,20_000_000,4,false,true) is .Start
+    assert r.resume() && !r.pending()
+    assert !r.due(90_000_000)
+    assert s.step(3,58,0,100_000_000,4,false,true) is .Release
+    r.begin(100_000_000)
+    assert !r.due(259_000_000) && r.due(260_000_000)
+}
+
+test "预缓冲只取最近 240 毫秒，清空后不串到下一句" {
+    assert pre_roll_samples(48000) == 11520
+    assert pre_roll_samples(44100) == 10584
+    assert pre_roll_samples(0) == 0
+    let n = pre_roll_samples(16000)
+    let ring = dsp.AudioRing.new(n)
+    let raw: [f32; 4096] = [1.0; 4096]
+    ring.push_overwrite(raw)
+    let last: [f32; 2] = [2.0,3.0]
+    ring.push_overwrite(last)
+    let out: [f32; 3840] = [0.0; 3840]
+    assert ring.snapshot_tail(n, mut out) == 3840
+    assert out[0] == 1.0 && out[3837] == 1.0 && out[3838] == 2.0 && out[3839] == 3.0
+    ring.clear()
+    assert ring.snapshot_tail(n, mut out) == 0
+    ring.push_overwrite(last)
+    assert ring.snapshot_tail(n, mut out) == 2 && out[0] == 2.0
+}

@@ -1,6 +1,6 @@
 /// Extend the installed pkg/ui shader in memory. Metal's runtime compiler has no
 /// filesystem include path. Keep the exact package ABI and pipelines together.
-namespace hex
+namespace core
 
 priv fn hud_msl_text(path: str) -> Option<str> needs { std.sys.Fs } {
     try { .Some(std.sys.Fs.read_text(path)?) } catch {
@@ -9,7 +9,7 @@ priv fn hud_msl_text(path: str) -> Option<str> needs { std.sys.Fs } {
     }
 }
 
-/// Splices `hex_hud.metal` into the pkg/ui base library: the quad optics (`QUAD_SIRI_CAUSTIC` /
+/// Splices `hud.metal` into the pkg/ui base library: the quad optics (`QUAD_SIRI_CAUSTIC` /
 /// `QUAD_INSET_GLASS`) ahead of `quad_fs`, and the optional Rich Loupe glyph pair in place of the
 /// stock `glyph_vs`..`stroke_vs` span (keeping upstream coverage / sRGB helpers). Shared by the
 /// resident HUD and the companion window so both paint the exact same Liquid Glass.
@@ -17,14 +17,14 @@ priv fn splice_hud_msl(base: str, source: str, clip_rect_abi: bool) -> Option<st
     let fragment = "fragment QuadFOut quad_fs("
     let branch = "if (q.kind == 1u) {"
     if !base.contains(fragment) || !base.contains(branch) { return .None }
-    let marker = "// === HEX_GLYPH_EXTENSION ==="
+    let marker = "// === SAKI_GLYPH_EXTENSION ==="
     let (quad_src, glyph_src): (str, str) = try {
         let ix = source.find(marker)?
         (source[0..ix].clone(), source[(ix + marker.len())..source.len()].clone())
     } catch {
         NotFound => (source.clone(), "")
     }
-    let dispatch = "if (q.kind == QUAD_SIRI_CAUSTIC || q.kind == QUAD_INSET_GLASS) return hex_hud(q, p, half_sz, d, aa, fill_cov, in.pos.xy);"
+    let dispatch = "if (q.kind == QUAD_SIRI_CAUSTIC || q.kind == QUAD_INSET_GLASS) return saki_hud(q, p, half_sz, d, aa, fill_cov, in.pos.xy);"
     let body = base.replace(branch, "${dispatch}\n    ${branch}")
     let with_quad = body.replace(fragment, "${quad_src}\n${fragment}")
     if glyph_src.len() == 0 { return .Some(with_quad) }
@@ -60,7 +60,7 @@ priv fn splice_hud_msl(base: str, source: str, clip_rect_abi: bool) -> Option<st
         } catch { NotFound => .None }
     }
     let color_glyph = color_glyph_opt ?? ""
-    let defs = if clip_rect_abi { "#define HEX_UI_CLIP_RECT 1\n" } else { "" }
+    let defs = if clip_rect_abi { "#define SAKI_UI_CLIP_RECT 1\n" } else { "" }
     .Some("${with_quad[0..a]}${helpers}${defs}${glyph_src}\n${color_glyph}${with_quad[b..with_quad.len()]}")
 }
 
@@ -101,7 +101,7 @@ priv fn hs_build_hud_library_msl(path: str, resources: str) -> Option<str> needs
     if hs_is_complete_hud_msl(source) {
         return .Some(source)
     }
-    if !source.contains("QuadFOut hex_hud(") {
+    if !source.contains("QuadFOut saki_hud(") {
         return .None
     }
     let dir = if resources.len() > 0 { resources.clone() } else { "pkg/ui/mac" }

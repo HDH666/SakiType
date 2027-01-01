@@ -1,0 +1,172 @@
+namespace cloud_asr
+
+pub const LIMIT: u64 = 8388608
+
+pub fn reader(data: [u8]) -> proto.Reader fails { proto.Error } {
+    proto.Reader.new(data, proto.Options { max_message_bytes: LIMIT, max_fields: 65536, max_depth: 8 })?
+}
+
+pub fn integer(data: [u8], n: u32) -> u64 fails { proto.Error } {
+    let r = reader(data)?
+    let value: u64 = 0
+    while r.next(data)? is .Some(f) {
+        if f.number() == n { value = r.uint64(data,f)? }
+    }
+    value
+}
+
+pub fn field(data: [u8], n: u32) -> Vec<u8> fails { proto.Error } {
+    let r = reader(data)?
+    let value: Vec<u8> = []
+    while r.next(data)? is .Some(f) {
+        if f.number() == n { value = r.bytes(data,f)? }
+    }
+    value
+}
+
+pub fn string_field(data: [u8], n: u32) -> str fails { proto.Error } {
+    let r = reader(data)?
+    let value: str = ""
+    while r.next(data)? is .Some(f) {
+        if f.number() == n { value = r.string(data,f)? }
+    }
+    value
+}
+
+pub fn hello(c: Config, public_key: str) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.present_string(1,public_key)
+    w.present_string(2,"")
+    w.present_uint64(3,if c.uin == 0 { 1 } else { 0 })
+    w.present_string(4,c.device)
+    if c.uin != 0 { w.uint64(5,c.uin) } else { w.present_string(6,"") }
+    w.present_string(7,c.token)
+    w.present_string(8,c.model)
+    w.present_string(9,c.name)
+    w.finish()
+}
+
+pub fn registration(c: Config, public_key: str, uuid: str) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.present_string(1,c.device)
+    w.present_string(2,public_key)
+    w.uint64(3,c.uin)
+    w.present_string(4,uuid)
+    w.present_string(5,c.token)
+    w.finish()
+}
+
+pub fn speech(id: str, audio: [u8], sequence: u64, total: u64, end: bool, flags: u64) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.present_string(2,id)
+    w.bytes(4,audio)
+    w.uint64(5,5)
+    if end { w.uint64(6,1) }
+    w.uint64(7,sequence)
+    w.uint64(9,(flags >> 1) & 1)
+    w.uint64(11,total)
+    w.uint64(22,(flags >> 2) & 1)
+    w.uint64(23,(flags >> 3) & 1)
+    w.uint64(24,flags & 1)
+    let outer = proto.Writer.new()
+    outer.message(1,w.view_of())
+    outer.finish()
+}
+
+@derive(Copy, Eq, Show)
+pub enum Mode { Time, Exchange, Register, Speech }
+
+priv fn header(mut w: proto.Writer, name: str, value: str) {
+    let h = proto.Writer.new()
+    h.present_string(1,name)
+    h.present_string(2,value)
+    w.message(5,h.view_of())
+}
+
+/// Signature order is distinct from the sorted on-wire header order.
+pub fn envelope(c: Config, mode: Mode, task: u64, stamp: u64, trace: str, suffix: str,
+                token: str, body: [u8], compressed: bool) -> Vec<u8> {
+    let path = match mode {
+        .Time => "/timestamp", .Exchange => "/oauth_pubkey_v2",
+        .Register => "/gen_uin_v2", .Speech => "/api_v2",
+    }
+    let cmd = if mode is .Speech { "4548" } else { "0" }
+    let hash = std.enc.hex_str_in(std.crypto.md5(body),.Upper)
+    let signed = decimal(c.os)
+    signed.push(c.version)
+    signed.push_u64(c.scene)
+    if mode is .Time | .Speech { signed.push(cmd); signed.push("0") }
+    signed.push_u64(stamp)
+    signed.push(hash)
+    if mode is .Time | .Speech { signed.push_u64(c.uin) }
+    if mode is .Register { signed.push(token) }
+    signed.push(trace)
+    signed.push_u64(task)
+    signed.push(c.sign)
+    let w = proto.Writer.new()
+    w.string(1,"POST")
+    w.string(3,path)
+    w.present_string(4,"")
+    header(mut w,"Content-Length",decimal(body.len))
+    header(mut w,"Content-Type","application/octet-stream")
+    header(mut w,"HOST",SERVICE_HOST)
+    header(mut w,"Kb-BodyMd5",hash)
+    if !(mode is .Exchange) { header(mut w,"Kb-CmdId",cmd) }
+    header(mut w,"Kb-CompressionType",if compressed { "2" } else { "1" })
+    if mode is .Exchange { header(mut w,"Kb-DeviceCodeRestrictionV2","1") }
+    if mode is .Register { header(mut w,"Kb-GenUinToken",token) }
+    header(mut w,"Kb-OsType",decimal(c.os))
+    header(mut w,"Kb-PackageType",decimal(c.package_type))
+    header(mut w,"Kb-Scene",decimal(c.scene))
+    if !(mode is .Exchange) { header(mut w,"Kb-SharedKeySuffix",suffix) }
+    header(mut w,"Kb-Sign",std.enc.hex_str_in(std.crypto.sha256(signed),.Upper))
+    header(mut w,"Kb-SubCmdId","0")
+    header(mut w,"Kb-SystemVersion",c.system)
+    header(mut w,"Kb-TaskId",decimal(task))
+    header(mut w,"Kb-TimeStamp",decimal(stamp))
+    header(mut w,"Kb-TraceId",trace)
+    header(mut w,"Kb-Uin",decimal(c.uin))
+    header(mut w,"Kb-Version",c.version)
+    if c.has_debug { header(mut w,"Use_DebugNet",c.debug) }
+    w.present_bytes(6,body)
+    let outer = proto.Writer.new()
+    outer.present_uint64(1,0)
+    outer.present_uint64(2,0)
+    outer.uint64(3,task)
+    outer.message(5,w.view_of())
+    outer.finish()
+}
+
+pub struct Reply {
+    pub task: u64 = 0
+    pub error: u64 = 0
+    pub rejected: bool = false
+    pub compressed: bool = false
+    pub body: Vec<u8> = []
+}
+
+pub fn reply(data: [u8]) -> Reply fails { proto.Error, Bad } {
+    let packet = field(data,4)?
+    if packet.len() == 0 { fail Bad {} }
+    let b = packet.view_of()
+    let status = integer(b,2)?
+    if status == 0 { fail Bad {} }
+    let result = Reply { task: integer(data,2)?, error: status, rejected: status == 200 }
+    let r = reader(b)?
+    let stop = false
+    while r.next(b)? is .Some(f) {
+        if f.number() != 4 { continue }
+        let h = r.bytes_view(b,f)?
+        let name = std.text.ascii_lower_str(string_field(h,1)?)
+        let value = string_field(h,2)?
+        if name == "kb-noretry" { stop = true }
+        if name == "error" && status == 200 {
+            result.error = std.text.parse_u64(value) ?? 1
+        }
+        if name == "kb-compressiontype" { result.compressed = value == "2" }
+    }
+    if result.error == 200 { result.error = 0 }
+    if stop { result.error = 1 }
+    result.body = field(b,5)?
+    result
+}

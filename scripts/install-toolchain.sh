@@ -290,7 +290,7 @@ fi
 
 TMP_BASE="$(resolve_tmp_base)"
 mkdir -p "$TMP_BASE" "$DEST"
-TMP_DL="$(mktemp -d "$TMP_BASE/blood-hex-tc.XXXXXX")"
+TMP_DL="$(mktemp -d "$TMP_BASE/sakitype-tc.XXXXXX")"
 trap 'rm_tree_writable "$TMP_DL"; rm_tree_writable "$COMPILER_DIR.new"' EXIT
 
 TAR_PATH="$TMP_DL/$TAR_NAME"
@@ -338,4 +338,4 @@ mv -f "$STAMP.tmp" "$STAMP"
 
 install_pkg_bundle
 install_wgpu_native
-printf 'Installed Blood Hex toolchain (Blood %s, pkg %s) into %s\n' "$BLOOD_VER" "$REV" "$DEST" >&2
+printf 'Installed SakiType Blood toolchain (Blood %s, pkg %s) into %s\n' "$BLOOD_VER" "$REV" "$DEST" >&2

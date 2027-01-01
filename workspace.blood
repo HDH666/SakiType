@@ -13,7 +13,7 @@ Workspace {
         "pkg/ui/tokens",
         "pkg/ui",
         "pkg/verify",
-        "pkg/proto", "pkg/snappy", "libs/voice",
-        "libs/hex_dsp", "libs/hex_host", "src", "cmd/hex"
+        "pkg/proto", "pkg/snappy", "libs/cloud_asr",
+        "libs/dsp", "libs/host", "src", "cmd/sakitype"
     ]
 }

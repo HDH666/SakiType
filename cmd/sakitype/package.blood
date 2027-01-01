@@ -1,0 +1,8 @@
+Package {
+    name: "sakitype"
+    entry: "sakitype.main"
+    caps: [.Net, .Fs]
+    deps: [Dep { name: "cloud_asr" }, Dep { name: "proto" }, Dep { name: "snappy" }, Dep { name: "host", allow_ffi: true }, Dep { name: "dsp" }, Dep { name: "core", caps: [.Fs], allow_ffi: true }, Dep { name: "ui", allow_ffi: true }]
+    batches: [Batch { name: "sakitype", include: ["cmd/sakitype/*.blood"], exclude: ["cmd/sakitype/*_tests.blood"] },
+        Batch { name: "sakitype-tests", marks: [.Leaf], include: ["cmd/sakitype/*_tests.blood"] }]
+}

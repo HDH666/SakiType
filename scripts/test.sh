@@ -9,14 +9,14 @@ clang -Wall -Wextra -Werror tests/access.c -o .build/access-tests
 .build/access-tests
 clang -Wall -Wextra -Werror -fobjc-arc tests/voice_config.m -framework Foundation -o .build/voice-config-tests
 .build/voice-config-tests
-clang -Wall -Wextra -Werror -fobjc-arc tests/desktop.m libs/hex_host/mac/{audio_mac,hotkey_mac,paste_mac}.m \
+clang -Wall -Wextra -Werror -fobjc-arc tests/desktop.m libs/host/mac/{audio,hotkey,paste}.m \
     -framework AppKit -framework AVFoundation -framework CoreAudio -framework AudioToolbox \
     -framework IOKit -framework UniformTypeIdentifiers -framework Carbon -framework ApplicationServices -o .build/desktop-tests
 .build/desktop-tests
-clang -Wall -Wextra -Werror -fobjc-arc -Ilibs/hex_host/vendor/include -fsyntax-only libs/hex_host/mac/*.m
+clang -Wall -Wextra -Werror -fobjc-arc -Ilibs/host/vendor/include -fsyntax-only libs/host/mac/*.m
 .toolchain/blood-0.0.29 check
 SAKITYPE_TEST_BUILD=1 scripts/build.sh
-.toolchain/blood-0.0.29 test libs/voice/*_tests.blood cmd/hex/*_tests.blood libs/hex_dsp/*_tests.blood src/hud/*_tests.blood src/dictation_tests.blood
+.toolchain/blood-0.0.29 test libs/cloud_asr/*_tests.blood cmd/sakitype/*_tests.blood libs/dsp/*_tests.blood src/hud/*_tests.blood src/dictation/shortcut_tests.blood
 app='.build/test/SakiType.app/Contents'
 bin="$app/MacOS/SakiType"
 test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.sakitype.dictation
@@ -28,8 +28,8 @@ cmp resources/SakiType.icns "$app/Resources/SakiType.icns"
 symbols=$(nm "$bin")
 deps=$(otool -L "$bin")
 # Keep the system prompt confined to the user-initiated recovery action.
-requests=$(grep -h 'CGRequestListenEventAccess(' libs/hex_host/mac/*.{m,h})
-manual=$(sed -n '/^- (void)openInputMonitoring:/,/^}/p' libs/hex_host/mac/desktop.m | grep 'CGRequestListenEventAccess(')
+requests=$(grep -h 'CGRequestListenEventAccess(' libs/host/mac/*.{m,h})
+manual=$(sed -n '/^- (void)openInputMonitoring:/,/^}/p' libs/host/mac/desktop.m | grep 'CGRequestListenEventAccess(')
 test "$requests" = "$manual"
 test ! -e "$app/XPCServices"
 if grep -Eq '_SecItem(Add|Update|Delete|CopyMatching)|_OBJC_CLASS_\$_NSXPCConnection' <<<"$symbols"; then exit 1; fi

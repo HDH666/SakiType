@@ -1,0 +1,293 @@
+namespace sakitype
+
+priv struct Take {
+    media: Media = Media {}
+    input: u64 = 0
+    client: Client = Client {}
+    recording: bool = false
+    tail: core.ReleaseTail = core.ReleaseTail.new()
+    retry_until: u64 = 0
+    last_audio: u64 = 0
+    pcm: Vec<f32> = []
+    pre: dsp.AudioRing = dsp.AudioRing.new(1)
+    pre_ns: u64 = 0
+    prefix: u64 = 0
+    sinc: dsp.ClipResampler16k
+    linear: dsp.LinearResampler
+}
+
+priv fn status(code: u64) needs { host.Desktop } {
+    let blank: [u8; 1] = [0]
+    host.Desktop.display(code, blank)
+}
+
+priv fn release_input(mut t: Take) needs { host.Desktop } {
+    if t.input != 0 {
+        let _ = host.Desktop.close_input(t.input)
+        t.input = 0
+        t.pre.clear()
+        t.pre_ns = 0
+    }
+}
+
+priv fn reset(mut t: Take, code: u64) needs { host.Desktop, host.CloudIO } {
+    t.media.stop()
+    t.client.close()
+    t.tail = core.ReleaseTail.new()
+    t.recording = false
+    if host.Desktop.setting(0) == 0 { release_input(mut t) }
+    if code >= 4 && code <= 6 && t.pcm.len() > t.prefix {
+        t.retry_until = host.Desktop.now() + 600_000_000_000
+    } else {
+        t.retry_until = 0
+        t.pcm = []
+    }
+    if code < 3 || code > 6 { status(code) }
+}
+
+priv fn resample(mut t: Take, samples: [f32]) {
+    if t.sinc.is_active() {
+        t.sinc.push(samples, mut t.pcm)
+    } else {
+        let buf: [f32; 8194] = [0.0; 8194]
+        let (_, count) = t.linear.process(samples, mut buf)
+        for i in 0..count { t.pcm.push(buf[i]) }
+    }
+}
+
+// Process the pre-roll and live samples through the same resampler. Keep
+// the prefix local until the microphone supplies new samples for this take.
+priv fn seed_capture(mut t: Take, rate: u64, now: u64) {
+    t.pcm = []
+    if !t.pre.is_empty() && now - t.pre_ns <= 240_000_000 {
+        let want = core.pre_roll_samples(rate)
+        provide { Arena } {
+            let raw: [f32] = std.slice.new<f32>(want, 0.0)
+            let n = t.pre.snapshot_tail(want, mut raw)
+            let i: u64 = 0
+            while i < n {
+                let end = if i + 4096 < n { i + 4096 } else { n }
+                resample(mut t, raw[i..end])
+                i = end
+            }
+        }
+    }
+    t.pre.clear()
+    t.prefix = t.pcm.len()
+}
+
+priv fn start_take(mut t: Take, retry: bool) needs { host.Desktop, host.CloudIO } {
+    if host.Desktop.secure() != 0 { return }
+    if t.client.socket != 0 {
+        if !retry && t.recording && t.tail.resume() { status(12) }
+        return
+    }
+    if retry && (t.retry_until == 0 || t.pcm.len() == 0) { return }
+    if host.Desktop.setting(3) == 0 {
+        status(7)
+        return
+    }
+    if !retry {
+        if t.input == 0 { t.input = host.Desktop.open_input() }
+        if t.input == 0 {
+            status(8)
+            return
+        }
+        let rate = host.Desktop.rate(t.input).to_u32()
+        if rate < 8000 || rate > 384000 {
+            release_input(mut t)
+            status(8)
+            return
+        }
+        t.sinc = dsp.ClipResampler16k.for_rate(rate)
+        t.linear = dsp.LinearResampler.new(rate, 16_000)
+        if t.media.begin() { t.pre.clear() }
+        seed_capture(mut t, rate.to_u64(), host.Desktop.now())
+    }
+    let start = host.Desktop.start_asr(if retry { 1 } else { 0 })
+    if start != 0 {
+        t.client.begin(0,start-1,host.Desktop.now()/1000000) catch { _ => t.client.close() }
+    }
+    if t.client.socket == 0 {
+        status(5)
+        reset(mut t, 5)
+        return
+    }
+    t.retry_until = 0
+    if retry {
+        t.client.finished = true
+        status(11)
+    } else {
+        t.tail = core.ReleaseTail.new()
+        t.recording = true
+        t.last_audio = host.Desktop.now()
+        status(10)
+    }
+}
+
+priv fn capture(mut t: Take) needs { host.Desktop, host.CloudIO } {
+    if t.input == 0 { return }
+    if host.Desktop.dirty(t.input) != 0 || host.Desktop.dropped(t.input) != 0 {
+        release_input(mut t)
+        if t.recording { reset(mut t, 8) }
+        return
+    }
+    let warm = !t.recording && host.Desktop.setting(0) != 0 && host.Desktop.secure() == 0
+    if !warm { t.pre.clear() }
+    let raw: [f32; 4096] = [0.0; 4096]
+    for _ in 0..64 {
+        let n = host.Desktop.drain(t.input, mut raw)
+        if n == 0 { break }
+        if !t.recording {
+            if warm {
+                let now = host.Desktop.now()
+                if t.pre_ns == 0 {
+                    t.pre = dsp.AudioRing.new(core.pre_roll_samples(host.Desktop.rate(t.input)))
+                }
+                if now - t.pre_ns > 240_000_000 { t.pre.clear() }
+                t.pre.push_overwrite(raw[0..n])
+                t.pre_ns = now
+            }
+            continue
+        }
+        t.last_audio = host.Desktop.now()
+        let before = t.pcm.len()
+        resample(mut t, raw[0..n])
+        let end = t.pcm.len()
+        if end > before {
+            let db = dsp.level_db(raw[0..n])
+            t.tail.observe(t.last_audio, end - before, db)
+            host.Desktop.level(db)
+        }
+        if end >= 4_000_000 { break }
+    }
+    if t.recording && host.Desktop.now() > t.last_audio + 2_000_000_000 {
+        release_input(mut t)
+        reset(mut t, 8)
+    }
+}
+
+priv fn finish_take(mut t: Take) needs { host.Desktop, host.CloudIO } {
+    if !t.recording { return }
+    capture(mut t)
+    if !t.recording { return }
+    t.recording = false
+    t.media.stop()
+    if host.Desktop.setting(0) == 0 { release_input(mut t) }
+    if t.pcm.len() < t.prefix + 800 {
+        reset(mut t, 0)
+        return
+    }
+    if t.sinc.is_active() { t.sinc.finish(mut t.pcm) }
+    t.client.finished = true
+    status(11)
+}
+
+priv fn loop_app() needs { ui.WindowHost, std.sys.Fs, host.Desktop, host.CloudIO } {
+    let buf: [u8; 4096] = [0; 4096]
+    let n = host.Desktop.resources(mut buf)
+    let hud = core.CloudHud.open(buf[0..n])
+    let info: [f32; 5] = [0.0; 5]
+    host.Desktop.init_app()
+    let t = Take { sinc: dsp.ClipResampler16k.for_rate(16000), linear: dsp.LinearResampler.new(16000,16000) }
+    let valid = try { let _ = read_config()?; 0u64 } catch { _ => 5u64 }
+    host.Desktop.configured(0,valid,b"")
+    let setup = Client {}
+    let shortcut = core.Shortcut.new()
+    let hk: u64 = 0
+    let retry_keys_at: u64 = 0
+    let words: [u64; 4] = [0; 4]
+    let text: [u8; 262144] = [0; 262144]
+    loop {
+        let event = hud.poll(t.media.duration != 0 || setup.socket != 0 || t.client.socket != 0 || t.input != 0)
+        let action = host.Desktop.next_event(event)
+        if action == 9 { break }
+        let now = host.Desktop.now()/1000000
+        t.media.tick(now)
+        if action >= 20 && action <= 22 {
+            setup.begin(action,0,now) catch { _ => {
+                setup.close()
+                host.Desktop.configured(action,5,b"")
+            } }
+        }
+        if setup.socket != 0 {
+            let result = setup.poll([],now,mut text)
+            if result >= 3 {
+                if result == 3 {
+                    let data = cloud_asr.saved(setup.cfg)
+                    host.Desktop.configured(setup.setup,0,data)
+                } else { host.Desktop.configured(setup.setup,result,b"") }
+                setup.close()
+            }
+        }
+        if t.retry_until != 0 && host.Desktop.now() >= t.retry_until { reset(mut t, 0) }
+        if action == 1 { start_take(mut t, true) }
+        if action == 2 { reset(mut t, 0) }
+        if action == 3 {
+            shortcut = core.Shortcut.new()
+            reset(mut t, 0)
+            release_input(mut t)
+        }
+        if host.Desktop.now() >= retry_keys_at {
+            retry_keys_at = host.Desktop.now() + 1_000_000_000
+            let allowed = host.Desktop.trusted() != 0
+            if hk != 0 && (!allowed || host.Desktop.receives_keys(hk) == 0) {
+                let _ = host.Desktop.stop_keys(hk)
+                hk = 0
+                shortcut = core.Shortcut.new()
+                if t.recording { reset(mut t, 0) }
+            }
+            if allowed && hk == 0 { hk = host.Desktop.hotkeys() }
+            host.Desktop.listener(host.Desktop.receives_keys(hk))
+        }
+        if !t.recording {
+            if host.Desktop.setting(0) == 0 { release_input(mut t) }
+            else if t.input == 0 && host.Desktop.setting(3) != 0 {
+                t.input = host.Desktop.open_input()
+            }
+        }
+        capture(mut t)
+        while host.Desktop.keys(hk, mut words) != 0 {
+            let toggle = host.Desktop.setting(2) != 0
+            let key_action = shortcut.step(words[0],words[1],words[2],words[3],host.Desktop.setting(1),toggle,t.recording)
+            if key_action is .Cancel {
+                if t.client.socket != 0 { reset(mut t, 0) }
+            } else if key_action is .Start {
+                start_take(mut t, false)
+            } else if key_action is .Release && t.recording && !t.tail.pending() {
+                if toggle { finish_take(mut t) }
+                else {
+                    t.tail.begin(host.Desktop.now())
+                    status(11)
+                }
+            }
+        }
+        if t.recording && (t.pcm.len() >= 4_000_000 || t.tail.due(host.Desktop.now())) {
+            finish_take(mut t)
+        }
+        if t.client.socket != 0 {
+            // Wait for a fresh sample before exposing a warm-mic prefix.
+            let n = if t.pcm.len() > t.prefix { t.pcm.len() } else { 0u64 }
+            let code = t.client.poll(t.pcm[0..n],host.Desktop.now()/1000000,mut text)
+            if code == 1 || code == 2 { host.Desktop.display(code, text) }
+            if code >= 3 {
+                host.Desktop.display(code, text)
+                reset(mut t, code)
+            }
+        }
+        let size = host.Desktop.hud(mut info, mut buf)
+        hud.paint(host.Desktop.now(), info, buf[0..size])
+        let _ = host.Desktop.active(hk, if t.client.socket != 0 { 1 } else { 0 })
+    }
+    setup.close()
+    reset(mut t, 0)
+    t.media.restore_now()
+    hud.close()
+    release_input(mut t)
+    if hk != 0 { let _ = host.Desktop.stop_keys(hk) }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.SystemFs, host.Desktop, host.CloudIO } { loop_app() }
+    0
+}

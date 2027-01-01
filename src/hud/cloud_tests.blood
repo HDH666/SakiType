@@ -1,9 +1,9 @@
-namespace hex
+namespace core
 
 test "云听写字幕保留完整的中文尾字" {
     assert format_live_line("一二三四五六七八", 13) == "…六七八"
-    assert format_live_line("你好 Hex", 56) == "你好 Hex"
-    assert format_live_line("你好\nHex", 56) == "你好 Hex"
+    assert format_live_line("你好 Saki", 56) == "你好 Saki"
+    assert format_live_line("你好\nSaki", 56) == "你好 Saki"
 }
 
 test "中文字符按全宽估算，预览不超过浮窗边界" {
@@ -47,8 +47,8 @@ test "音频点阵在录音和等待阶段绘制像素且不输出文字" {
     for mode in [HudMode.Listening, HudMode.Processing] {
         for _ in 0..45 { let _ = scope.advance(0.016, mode, 0.65, true) }
         let u = scope.uniforms(2.0)
-        warm_hud_dot_lattice(mut scope, .HexPearl, u)
-        build_single_pill_frame_ex(mut fb, mut bytes, scope, .HexPearl, 588.0, 120.0,
+        warm_hud_dot_lattice(mut scope, .Pearl, u)
+        build_single_pill_frame_ex(mut fb, mut bytes, scope, .Pearl, 588.0, 120.0,
             2.0, .OverlayCaptionAbove, "", true, 0.0, HUD_PILL_EDGE_INSET_PT)
         assert fb.quads.len() > 20 && bytes.len() == 0
     }

@@ -1,0 +1,9 @@
+Package {
+    name: "cloud_asr"
+    caps: []
+    deps: [Dep { name: "proto" }, Dep { name: "snappy" }]
+    batches: [
+        Batch { name: "cloud_asr", include: ["libs/cloud_asr/*.blood"], exclude: ["libs/cloud_asr/*_tests.blood"] }
+        Batch { name: "cloud_asr-tests", marks: [.Leaf], include: ["libs/cloud_asr/*_tests.blood"] }
+    ]
+}

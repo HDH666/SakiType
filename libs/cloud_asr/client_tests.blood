@@ -1,0 +1,225 @@
+namespace cloud_asr
+
+priv fn valid(data: [u8]) -> bool {
+    let c = parse(data) catch { _ => return false }
+    c.uin > 0
+}
+
+test "临时身份不能持久化为有效配置" {
+    assert !valid(b"")
+    let c = fresh(b"123456789012345")?
+    assert !valid(saved(c))
+    c.uin = 42
+    let copy = parse(saved(c))?
+    assert copy.device == c.device && copy.uin == 42
+}
+
+priv fn update(id: str, raw: str, refined: str, complete: bool, polish: bool) -> Vec<u8> {
+    let w = proto.Writer.new()
+    w.string(2,id)
+    w.uint64(3,1)
+    w.string(4,raw)
+    if complete { w.uint64(5,1) }
+    w.uint64(6,180)
+    w.string(14,refined)
+    if polish { w.uint64(16,1) }
+    let outer = proto.Writer.new()
+    outer.message(1,w.view_of())
+    outer.finish()
+}
+
+test "压缩按原始块往返且限制解压长度" {
+    let input = Vec.filled<u8>(512,97)
+    let zip = snappy.compress(input.view_of())?
+    let out = snappy.decompress(zip.view_of(),512)?
+    assert out == input
+    let too_long = snappy.decompress(zip.view_of(),511) ?? []
+    assert too_long.len() == 0
+}
+
+test "轮询报文省略音频和默认值" {
+    let wire = speech("a",b"",0,0,true,0)
+    assert std.enc.hex_str(wire.view_of()) == "0a0712016128053001"
+}
+
+test "音频报文覆盖选项及序号" {
+    let wire = speech("a",b"b",2,100,false,15)
+    assert std.enc.hex_str(wire.view_of()) == "0a171201612201622805380248015864b00101b80101c00101"
+}
+
+test "握手保留零值和空字段" {
+    let wire = hello(Config { uin: 1, model: "" },"x")
+    assert std.enc.hex_str(wire.view_of()) == "0a017812001800220028013a0042004a00"
+}
+
+test "外层保留两个零值与任务编号" {
+    let wire = envelope(Config {},.Time,100,1,"a","","",b"",false)
+    assert wire[0] == 8 && wire[1] == 0 && wire[2] == 16 && wire[3] == 0
+    assert integer(wire.view_of(),3)? == 100
+    let http = field(wire.view_of(),5)?
+    assert string_field(http.view_of(),3)? == "/timestamp"
+}
+
+test "截断与非法字段不会被当作完成" {
+    let s = Session {}
+    let broken: [u8; 2] = [10,10]
+    let ok = try { s.accept(broken,0)?; true } catch { _ => false }
+    assert !ok && s.status == 0
+}
+
+test "过滤旧会话并保留不同的预览" {
+    let s = Session { id: "b" }
+    s.accept(update("a","其他","",true,false).view_of(),0)?
+    assert s.status == 0
+    s.accept(update("b","你好","",false,false).view_of(),1)?
+    assert s.status == 1 && s.text == "你好" && s.interval == 180
+    s.status = 0
+    s.accept(update("b","你好","",false,false).view_of(),2)?
+    assert s.status == 0
+}
+
+test "润色计时只从第一次开始，超时返回草稿" {
+    let s = Session { flags: 1 }
+    s.ending(10)
+    s.accept(update("","原文","",false,true).view_of(),5000)?
+    assert s.status == 2 && s.deadline == 11000
+    s.accept(update("","原文","",false,true).view_of(),8000)?
+    s.accept(update("","迟到","",true,false).view_of(),11000)?
+    assert s.status == 6 && s.text == "原文"
+}
+
+test "终态为空时保留润色结果且只提交一次" {
+    let s = Session {}
+    s.ending(10)
+    s.accept(update("","原文","润色",false,false).view_of(),20)?
+    s.accept(update("","","",true,false).view_of(),30)?
+    s.accept(update("","第二次","",true,false).view_of(),40)?
+    assert s.status == 3 && s.text == "润色"
+}
+
+test "取消后忽略迟到文本" {
+    let s = Session {}
+    s.stop(0)
+    s.accept(update("","迟到","",true,false).view_of(),100)?
+    assert s.status == 0 && s.text == ""
+}
+
+test "轮询等待三十毫秒且最多同时三个请求" {
+    let s = Session {}
+    s.ending(100)
+    assert !s.can_poll(129) && s.can_poll(130)
+    for i in 1..4 { s.add(Request { task: i, poll: true })? }
+    assert !s.can_poll(140)
+    let _ = s.remove(2)
+    assert s.can_poll(140)
+}
+
+test "刷新先排空，以原业务内容重发一次" {
+    let s = Session {}
+    s.add(Request { task: 1 })?
+    s.recover(Request { task: 2, body: [10,11] },5004,10)?
+    assert !s.drained(3009)?
+    assert s.drained(3010)?
+    assert s.retry.len() == 2 && s.retry[0].body[1] == 11
+    let ok = try { s.recover(Request { retried: true },5011,3011)?; true } catch { _ => false }
+    assert !ok
+}
+
+priv fn sample_config() -> Config {
+    Config { uin: 42, device: "x", sign: "sample", bootstrap: "0123456789ABCDEF" }
+}
+
+test "旧配置的外层 configuration 和字符串账号可继续用" {
+    let source = saved(sample_config())
+    let wrapped = "{\"configuration\":"
+    wrapped.push(std.text.replace(source,"\"uin\":42","\"uin\":\"42\""))
+    wrapped.push("}")
+    assert parse(wrapped)?.uin == 42
+}
+
+test "拒绝主机替换与异常路径" {
+    let source = saved(sample_config())
+    assert !valid(std.text.replace(source,SERVICE_HOST,"other.invalid"))
+    let c = sample_config()
+    c.path = "/invalid"
+    assert !valid(saved(c))
+    c.path = "/ppp"
+    assert valid(saved(c))
+}
+
+test "拒绝配置超限、无效密钥和控制字符" {
+    let too_big = Vec.filled<u8>(1048577,32)
+    assert !valid(too_big.view_of())
+    let c = sample_config()
+    c.name = "a\nb"
+    assert !valid(saved(c))
+    c.name = ""
+    c.bootstrap = "short"
+    assert !valid(saved(c))
+}
+
+test "拒绝无效选项及越界数字" {
+    let source = saved(sample_config())
+    for replacement in ["-1","true","0","1.2","18446744073709551616","\"1e3\""] {
+        let pair = "\"uin\":"
+        pair.push(replacement)
+        assert !valid(std.text.replace(source,"\"uin\":42",pair))
+    }
+    assert !valid(std.text.replace(source,"\"uin\":42","\"uin\":42,\"voice_options\":{\"phaseB\":60001}"))
+}
+
+test "错误类型和超长 varint 不能伪造正常回复" {
+    let data: [u8;11] = [8,255,255,255,255,255,255,255,255,255,2]
+    assert (integer(data,1) ?? 11) == 11
+    let blob: [u8;2] = [10,0]
+    assert (integer(blob,1) ?? 11) == 11
+}
+
+test "正在录音时不清空已有字幕" {
+    let s = Session {}
+    s.accept(update("","第一句","",false,false).view_of(),10)?
+    let empty: [u8;2] = [10,0]
+    s.accept(empty,20)?
+    assert s.text == "第一句"
+}
+
+test "业务错误与身份失效不会产生最终文本" {
+    let s = Session {}
+    let body: [u8;6] = [10,4,10,2,8,1]
+    let ok = try { s.accept(body,10)?; true } catch { _ => false }
+    assert !ok && s.text == ""
+}
+
+test "关闭润色时等待时间不延长" {
+    let s = Session {}
+    s.ending(100)
+    s.accept(update("","原文","",false,true).view_of(),200)?
+    assert s.status == 1 && s.deadline == 6100 && !s.polishing
+}
+
+test "请求队列达到上限时快速失败" {
+    let s = Session {}
+    for i in 0..128 { s.add(Request { task: i })? }
+    let ok = try { s.add(Request {})?; true } catch { _ => false }
+    assert !ok
+    s.stop(0)
+    assert s.pending.len() == 0
+}
+
+test "刷新合并时需要重建密钥，未知任务不影响排队请求" {
+    let s = Session {}
+    s.add(Request { task: 11 })?
+    assert s.remove(22) is .None
+    s.recover(Request {},5004,1)?
+    s.recover(Request {},5011,2)?
+    assert s.refresh == 5011 && s.drain_until == 3001 && s.pending.len() == 1
+}
+
+test "按键期间的完成标志不会提前粘贴" {
+    let s = Session {}
+    s.accept(update("","说话中","",true,false).view_of(),10)?
+    assert s.status == 1 && !s.closed
+    s.ending(20)
+    s.accept(update("","结束","",true,false).view_of(),30)?
+    assert s.status == 3 && s.text == "结束"
+}

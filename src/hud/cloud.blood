@@ -1,4 +1,4 @@
-namespace hex
+namespace core
 
 priv const HUD_WIN_W: u32 = 588u32
 priv const HUD_WIN_H: u32 = 120u32
@@ -29,7 +29,7 @@ pub fn CloudHud.open(resources: [u8]) -> CloudHud needs { ui.WindowHost, std.sys
     let panel = ui.Window.open(HUD_WIN_W.to_f32(), HUD_WIN_H.to_f32(), "SakiType HUD", ui.tokens.Theme.Dark,
         ui.SurfaceMode.OverlayHud { start_hidden: true, ignores_mouse: true })
     let dir = slice_to_str_or(resources, resources.len(), "")
-    if hs_build_hud_library_msl("${dir}/hex_hud.metal", dir) is .Some(shader) {
+    if hs_build_hud_library_msl("${dir}/hud.metal", dir) is .Some(shader) {
         let bytes = std.bytes.of_str(shader)
         let _ = panel.reload_shaders(bytes.view_of())
     }
@@ -42,7 +42,7 @@ fn hud_frame_due(elapsed_ns: u64, transition: bool, revised: bool) -> bool {
     transition || revised || elapsed_ns >= 15_500_000
 }
 
-pub fn CloudHud.paint(mut hud: CloudHud, now: u64, info: [f32], caption: [u8]) needs { ui.WindowHost, hex_host.Desktop } {
+pub fn CloudHud.paint(mut hud: CloudHud, now: u64, info: [f32], caption: [u8]) needs { ui.WindowHost, host.Desktop } {
     let mode = if info[0] == 1.0 { HudMode.Listening }
         else if info[0] == 2.0 { HudMode.Processing }
         else if info[0] == 3.0 { HudMode.Error }
@@ -64,7 +64,7 @@ pub fn CloudHud.paint(mut hud: CloudHud, now: u64, info: [f32], caption: [u8]) n
         hud.shader_ready = hud.panel.shader_reload_status(mut msg).state == ui.SHADER_RELOAD_OK
     }
     let dt = if hud.last_ns == 0 { 0.016f32 }
-        else { hex_dsp.f32_clamp((now - hud.last_ns).to_f32() * 1.0e-9, 0.001, 0.05) }
+        else { dsp.f32_clamp((now - hud.last_ns).to_f32() * 1.0e-9, 0.001, 0.05) }
     hud.last_ns = now
     if !(mode is .Hidden) { hud.error = mode is .Error }
     let _ = hud.scope.advance(dt, mode, info[1], hud.error || dots)
@@ -84,7 +84,7 @@ pub fn CloudHud.paint(mut hud: CloudHud, now: u64, info: [f32], caption: [u8]) n
     if hud.error {
         sync = host_glass(ui.Rect.new(0.0, 0.0, 0.0, 0.0), 0.0) == 2
         let surface = if hud.above { PillSurface.OverlayCaptionAbove } else { PillSurface.OverlayCaptionBelow }
-        build_single_pill_frame(mut hud.panel.core.fb, mut hud.bytes, hud.scope, .HexPearl,
+        build_single_pill_frame(mut hud.panel.core.fb, mut hud.bytes, hud.scope, .Pearl,
             588.0, 120.0, hud.scale, surface, line)
     } else {
         let (lv, _) = live_voice_reactivity(hud.scope.t0.glow_fast, hud.scope.v0.level)
@@ -114,10 +114,10 @@ pub fn CloudHud.paint(mut hud: CloudHud, now: u64, info: [f32], caption: [u8]) n
     }
 }
 
-// Blood Hex's default HexPearl lattice, on the same panel as Live Words.
-priv fn CloudHud.paint_dots(mut hud: CloudHud, pose: HudMotionPose, cy: f32, pulse: f32) -> bool needs { hex_host.Desktop } {
+// Blood Hex's default Pearl lattice, on the same panel as Live Words.
+priv fn CloudHud.paint_dots(mut hud: CloudHud, pose: HudMotionPose, cy: f32, pulse: f32) -> bool needs { host.Desktop } {
     let u = hud.scope.uniforms(hud.scale)
-    warm_hud_dot_lattice(mut hud.scope, .HexPearl, u)
+    warm_hud_dot_lattice(mut hud.scope, .Pearl, u)
     let w = HUD_WIN_W.to_f32()
     let h = HUD_WIN_H.to_f32()
     let pw = u.width_pt * pose.sx
@@ -127,7 +127,7 @@ priv fn CloudHud.paint_dots(mut hud: CloudHud, pose: HudMotionPose, cy: f32, pul
     let alpha = ui.clamp01(op * pose.fill_k * (1.0 - 0.55 * pose.soft_k))
     let glass = host_glass(pill, alpha)
     let surface = if hud.above { PillSurface.OverlayCaptionAbove } else { PillSurface.OverlayCaptionBelow }
-    build_single_pill_frame_ex(mut hud.panel.core.fb, mut hud.bytes, hud.scope, .HexPearl,
+    build_single_pill_frame_ex(mut hud.panel.core.fb, mut hud.bytes, hud.scope, .Pearl,
         w, h, hud.scale, surface, "", glass != 0, 0.0, hud.inset)
     if hud.shader_ready && glass != 0 {
         hud.panel.core.fb.quads.push(glass_material_pulsed(pill, ui.Rect.new(0.0, 0.0, w, h),
@@ -142,9 +142,9 @@ priv fn CloudHud.place(mut hud: CloudHud, now: u64, immediate: bool) needs { ui.
         return
     }
     let f = std.simd.f32x4.to_array(dm.frame)
-    let hd = ui_display_to_hex(dm, f[1] + f[3])
+    let hd = ui_display_to_scope(dm, f[1] + f[3])
     let pl = resolve_hud_placement(hd, .None, 588.0, 120.0, 0.0, HUD_BOTTOM_GAP_DEFAULT.to_f32(), hud.scope.tuning.height_pt)
-    let y = hex_origin_to_panel_y(dm, hd, pl.origin.y, 120.0)
+    let y = saki_origin_to_panel_y(dm, hd, pl.origin.y, 120.0)
     if immediate || hud.follow.observe(hd.display_id, pl.origin.x, y, pl.scale, now) {
         if hud.panel.set_panel_origin(pl.origin.x, y) {
             hud.follow.note_placed(hd.display_id, pl.origin.x, y, pl.scale, now)
@@ -176,7 +176,7 @@ priv fn paint_words(
     mut fb: ui.engine.FrameBuffers, mut tb: Vec<u8>, scope: DotScope, pose: HudMotionPose,
     cap: LiveCaptionState, want_cap: bool, bottom_cy: f32, wo: WrapOrbit,
     optic_v: f32, optic_p: f32, shader_ready: bool,
-) -> bool needs { hex_host.Desktop } {
+) -> bool needs { host.Desktop } {
     let w = HUD_WIN_W.to_f32()
     let h = HUD_WIN_H.to_f32()
     let full = ui.Rect.new(0.0, 0.0, w, h)
@@ -199,7 +199,7 @@ priv fn paint_words(
     let body = if scope.mode is .Processing {
         let ramp = smoothstep_f32(0.0, 0.14, scope.elapsed_s)
         let breath = (0.20 + 0.16 * (0.5 + 0.5 * std.f32.sin(scope.elapsed_s * 5.0))) * ramp
-        hex_dsp.f32_max(raw_body, breath)
+        dsp.f32_max(raw_body, breath)
     } else {
         raw_body
     }

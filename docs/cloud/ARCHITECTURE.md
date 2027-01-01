@@ -2,18 +2,18 @@
 
 ## D1　保留 Blood 桌面主程序
 
-基于 [Hex 69d0e77](https://github.com/anomalyco/hex/tree/69d0e77cfc80c0dfb020b4e9f9d4a659dbbc17bc)。按用户要求大范围裁剪。上游 src/live 同时持有会议、模型池、录屏和本地识别状态，因此在 cmd/hex/main.blood 重组听写生命周期。保留原生 Blood 浮窗、点阵动画、Metal 渲染、CoreAudio、事件监听与粘贴实现。设置和历史改为精简 AppKit 界面，未保留原版全部界面和动画。首版仅支持 macOS。
+基于 [Hex 69d0e77](https://github.com/anomalyco/hex/tree/69d0e77cfc80c0dfb020b4e9f9d4a659dbbc17bc)。按用户要求大范围裁剪。上游 src/live 同时持有会议、模型池、录屏和本地识别状态，因此在 cmd/sakitype/main.blood 重组听写生命周期。保留原生 Blood 浮窗、点阵动画、Metal 渲染、CoreAudio、事件监听与粘贴实现。设置和历史改为精简 AppKit 界面，未保留原版全部界面和动画。首版仅支持 macOS。
 
 | 当前代码 | 职责 |
 | --- | --- |
-| cmd/hex/main.blood | 快捷键模式、音频分块、松键释放、结束、取消、单次内存重试与过期 |
-| libs/hex_dsp | 采样率转换、音量与 UTF-8 文本处理 |
-| src/hud、src/dot_scope.blood、shaders | Blood 原生浮窗、动画与字幕预览 |
-| libs/hex_host/cloud.blood | Desktop 和 CloudIO 外部接口声明 |
-| libs/hex_host/mac | 热键、音频设备、系统授权、本地 JSON、精简设置、历史和剪贴板 |
-| libs/voice | 无 I/O 的配置、协议、会话和重试 |
-| cmd/hex/client.blood | 连接、注册、上传、轮询和释放 |
-| libs/hex_host/mac/voice_io.m | 系统网络、编码器、随机数和密码库适配 |
+| cmd/sakitype/main.blood | 快捷键模式、音频分块、松键释放、结束、取消、单次内存重试与过期 |
+| libs/dsp | 采样率转换、音量与 UTF-8 文本处理 |
+| src/hud、src/hud/dot_scope.blood、shaders | Blood 原生浮窗、动画与字幕预览 |
+| libs/host/desktop.blood | Desktop 和 CloudIO 外部接口声明 |
+| libs/host/mac | 热键、音频设备、系统授权、本地 JSON、精简设置、历史和剪贴板 |
+| libs/cloud_asr | 无 I/O 的配置、协议、会话和重试 |
+| cmd/sakitype/client.blood | 连接、注册、上传、轮询和释放 |
+| libs/host/mac/voice_io.m | 系统网络、编码器、随机数和密码库适配 |
 | scripts/build.sh | 生成独立应用，标识为 app.sakitype.dictation |
 
 ## D2　隔离 CloudIO
@@ -38,7 +38,7 @@
 
 原版 Mac Hex 允许任一 Option 键。SakiType 按用户指定默认左 Option，显式选择继续使用原存储值。启动只申请麦克风和辅助功能。已启用的监听器缺失键盘事件且未授权输入监控时，空闲后提示一次，用户点击设置页入口才发起系统请求。安全输入期间不提示，监听恢复后隐藏入口并重置提示。快捷键优先走辅助功能，仅在系统已授权时允许只读监听回退。系统权限、快捷键监听和云服务配置分别显示。只有系统报告监听器接收修饰键、按下、释放三类事件时显示监听中。中途失去监听时取消当前录音。
 
-src/dictation.blood 用独立状态处理按键、组合键取消和松键收尾。沿用上游 160 毫秒基础尾音时间，停顿时最短 50 毫秒，续说时最多 420 毫秒。静音和续说判断使用简化的电平阈值，仍需真实设备校准。
+src/dictation/shortcut.blood 用独立状态处理按键、组合键取消和松键收尾。沿用上游 160 毫秒基础尾音时间，停顿时最短 50 毫秒，续说时最多 420 毫秒。静音和续说判断使用简化的电平阈值，仍需真实设备校准。
 
 ### HC-01 实时字幕
 
@@ -75,17 +75,17 @@ HC-02 沿用 Voice Buddy 的文件格式。应用在自己的 Application Suppor
 
 ### 现状与目标
 
-本地构建 16 已用 Blood 实现云端协议、音频重采样、快捷键状态机和浮窗动画。平台调用集中在 [Desktop 与 CloudIO](../../libs/hex_host/cloud.blood)，但 [desktop.m](../../libs/hex_host/mac/desktop.m) 仍同时处理 AppKit 界面、偏好、历史、提示和文字交付。移植成本主要在这些职责的耦合。
+本地构建 16 已用 Blood 实现云端协议、音频重采样、快捷键状态机和浮窗动画。平台调用集中在 [Desktop 与 CloudIO](../../libs/host/desktop.blood)，但 [desktop.m](../../libs/host/mac/desktop.m) 仍同时处理 AppKit 界面、偏好、历史、提示和文字交付。移植成本主要在这些职责的耦合。
 
-参考 Blood Hex 基线 69d0e77 的[宿主接口](https://github.com/anomalyco/hex/blob/69d0e77/libs/hex_host/host.blood)、[平台链接](https://github.com/anomalyco/hex/blob/69d0e77/libs/hex_host/package.blood)和[设置视图](https://github.com/anomalyco/hex/blob/69d0e77/src/settings/view.blood)。沿用职责划分，按云听写需求选择接口。以下名称和目录是拟议设计。
+参考 Blood Hex 基线 69d0e77 的[宿主接口](https://github.com/anomalyco/hex/blob/69d0e77/libs/host/host.blood)、[平台链接](https://github.com/anomalyco/hex/blob/69d0e77/libs/host/package.blood)和[设置视图](https://github.com/anomalyco/hex/blob/69d0e77/src/settings/view.blood)。沿用职责划分，按云听写需求选择接口。以下名称和目录是拟议设计。
 
 | 位置 | 职责 |
 | --- | --- |
-| `libs/hex/core`、`libs/hex_dsp`、`libs/voice` | 纯 Blood 状态转换、音频处理和识别协议。核心不依赖界面、系统 API 或真实网络 |
+| `src/dictation`、`libs/dsp`、`libs/cloud_asr` | 纯 Blood 状态转换、音频处理和识别协议。核心不依赖界面、系统 API 或真实网络 |
 | `src/live`、`src/hotkey`、`src/paste` | 听写编排、按键规则、粘贴与剪贴板恢复策略 |
 | `src/settings`、`src/history`、`src/hud` | Blood UI 设置、历史及现有两种浮窗。保留中文、列表按需加载与关窗释放 |
 | `src/storage`、`src/host` | 偏好与历史的数据规则、桌面系统调用封装。界面不直接引用平台实现，`src` 不申请网络权限 |
-| `libs/hex_host`、`cmd/hex` | 前者声明宿主接口，使用 Ffi.links 按目标选择原生文件。后者负责启动与真实网络装配 |
+| `libs/host`、`cmd/sakitype` | 前者声明宿主接口，使用 Ffi.links 按目标选择原生文件。后者负责启动与真实网络装配 |
 
 ### 平台接口与依赖
 
@@ -138,4 +138,8 @@ Blood 调色板控制点阵和非原生底色，字幕启用珍珠边缘材质�
 
 ## D20　HC-23 听写期间的输出控制
 
-参考 Blood Hex d387191 的 MediaGuard 和 macOS playback_mac.m。cmd/hex 持有本次收音的策略和渐变状态，宿主提供 CoreAudio 设备读写与播放状态查询。默认输出有播放时按原音量比例降低，120 毫秒渐降、180 毫秒恢复。绑定起始设备，切换后不写新设备。跳过无播放、无法控制或用户已调节的设备。快速续录复用原始基准，网络重试不触发。播放时跳过可能含背景声的预缓冲。恢复失败不阻断听写，强制终止时无法保证恢复。选择 100% 可停用，回退到旧版可忽略新增偏好。
+参考 Blood Hex d387191 的 MediaGuard 和 macOS playback_mac.m。cmd/sakitype 持有本次收音的策略和渐变状态，宿主提供 CoreAudio 设备读写与播放状态查询。默认输出有播放时按原音量比例降低，120 毫秒渐降、180 毫秒恢复。绑定起始设备，切换后不写新设备。跳过无播放、无法控制或用户已调节的设备。快速续录复用原始基准，网络重试不触发。播放时跳过可能含背景声的预缓冲。恢复失败不阻断听写，强制终止时无法保证恢复。选择 100% 可停用，回退到旧版可忽略新增偏好。
+
+## D21　HC-24 模块依赖与回退
+
+R1 同步迁移包、原生符号、Metal 入口与资源路径。R2 将客户端移到 cloud_asr，由应用入口装配实际网络和本地配置，协议层不依赖桌面。R3 将历史、菜单和设置页面交给独立组件，窗口销毁时解绑。R4 以具名接口和独立听写生命周期替代跨模块数字选择。R5 审核快捷键宿主及遗留依赖，不移除上游共享交互。R6 从测试包核对签名、链接、资源和 DMG。每阶段以完整离线测试作为提交条件。接口不匹配时回退该阶段的调用方和实现，不改变用户数据，不在真实服务上试错。保留旧配置文件、协议数据、历史兼容字符串、许可与上游来源。

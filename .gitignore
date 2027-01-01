@@ -3,6 +3,6 @@
 .toolchain
 std
 pkg/
-libs/hex_host/vendor/
+libs/host/vendor/
 .DS_Store
 artifacts/

@@ -1,4 +1,4 @@
-namespace hex
+namespace core
 
 test "Live Words: the service revises Chinese without inserting spaces" {
     let cap = LiveCaptionState.new()

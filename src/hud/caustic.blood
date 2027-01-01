@@ -1,6 +1,6 @@
-/// Metal parameters for shaders/hex_hud.metal. The standard quad constructor
+/// Metal parameters for shaders/hud.metal. The standard quad constructor
 /// owns radii, clip, premultiplication and continuous-corner flags.
-namespace hex
+namespace core
 
 priv const QUAD_INSET_GLASS: u32 = 7
 
@@ -18,7 +18,7 @@ priv fn optical_quad(rect: ui.Rect, clip: ui.Rect, kind: u32, pal: Palette) -> u
 priv const GLASS_OBSIDIAN_CLEAN: u32 = 5
 priv const GLASS_ACTIONS: u32 = 60
 
-/// Live Words Liquid Glass rim materials shared by `shaders/hex_hud.metal` and `shaders/hex_hud.hlsl`.
+/// Live Words Liquid Glass rim materials shared by `shaders/hud.metal` and `shaders/saki_hud.hlsl`.
 @derive(Copy, Eq, Show)
 pub enum LiveWordsRim {
     Sanguine

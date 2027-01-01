@@ -1,9 +1,0 @@
-Package {
-    name: "voice"
-    caps: []
-    deps: [Dep { name: "proto" }, Dep { name: "snappy" }]
-    batches: [
-        Batch { name: "voice", include: ["libs/voice/*.blood"], exclude: ["libs/voice/*_tests.blood"] }
-        Batch { name: "voice-tests", marks: [.Leaf], include: ["libs/voice/*_tests.blood"] }
-    ]
-}

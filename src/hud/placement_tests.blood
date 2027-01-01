@@ -1,5 +1,5 @@
 /// Pure-Blood unit tests for `HudScreenFollow`, `resolve_hud_placement`, and multi-monitor IDs.
-namespace hex
+namespace core
 
 priv fn test_ui_display(fx: f32, fy: f32, fw: f32, fh: f32, scale: f32, flags: u32) -> ui.DisplayMetrics {
     ui.DisplayMetrics {

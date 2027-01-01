@@ -1,0 +1,9 @@
+Package {
+    name: "dsp"
+    caps: []
+    deps: [Dep { name: "abi" }]
+    batches: [
+        Batch { name: "dsp", include: ["libs/dsp/*.blood"], exclude: ["libs/dsp/*_tests.blood"] }
+        Batch { name: "dsp-tests", marks: [.Leaf], include: ["libs/dsp/*_tests.blood"] }
+    ]
+}

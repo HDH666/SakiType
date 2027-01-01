@@ -1,8 +1,0 @@
-Package {
-    name: "hex_cmd"
-    entry: "hex_cmd.main"
-    caps: [.Net, .Fs]
-    deps: [Dep { name: "voice" }, Dep { name: "proto" }, Dep { name: "snappy" }, Dep { name: "hex_host", allow_ffi: true }, Dep { name: "hex_dsp" }, Dep { name: "hex", caps: [.Fs], allow_ffi: true }, Dep { name: "ui", allow_ffi: true }]
-    batches: [Batch { name: "hex_cmd", include: ["cmd/hex/*.blood"], exclude: ["cmd/hex/*_tests.blood"] },
-        Batch { name: "hex_cmd-tests", marks: [.Leaf], include: ["cmd/hex/*_tests.blood"] }]
-}

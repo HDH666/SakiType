@@ -1,4 +1,4 @@
-namespace hex
+namespace core
 
 /// One lane per row. Scan segments in original order so ties still take the
 /// first segment's brightness. Extra lanes past the bottom are ignored.

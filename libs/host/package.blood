@@ -1,0 +1,19 @@
+Package {
+    name: "host"
+    caps: []
+    ffi: Ffi {
+        symbols: ["saki_mac_*", "cloud_*"]
+        links: [
+            Link {
+                target: "macos"
+                c_sources: ["mac/voice_io.m", "mac/audio.m", "mac/media.m", "mac/hotkey.m", "mac/paste.m", "mac/desktop.m", "mac/hud_glass.m"]
+                include_dirs: ["mac", "vendor/include"]
+                c_flags: ["-fobjc-arc", "-O3", "-Wall", "-Wextra", "-Werror"]
+                libs: ["crypto"]
+                frameworks: ["AppKit", "Foundation", "AVFoundation", "CoreAudio", "AudioToolbox", "Carbon", "ApplicationServices", "Security", "IOKit", "QuartzCore", "UniformTypeIdentifiers"]
+                ld_flags: ["-Lvendor"]
+            }
+        ]
+    }
+    batches: [Batch { name: "host", include: ["libs/host/*.blood"] }]
+}

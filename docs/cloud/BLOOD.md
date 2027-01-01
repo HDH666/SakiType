@@ -17,12 +17,12 @@
 
 | 位置 | 维护范围 |
 | --- | --- |
-| `libs/voice/config.blood` | 严格限制主机、路径和配置大小，支持直接对象和导出的 configuration。新身份在二次握手成功后才保存 |
-| `libs/voice/protocol.blood` | Protobuf 字段存在性、签名字段顺序、响应头与错误码 |
-| `libs/voice/session.blood` | 请求匹配、刷新、预览、润色、最终结果和超时 |
-| `cmd/hex/client.blood` | 只在此处装配真实服务，接入 16 kHz PCM、编码、压缩、加密、连接和资源回收 |
-| `libs/hex_host/mac/voice_io.m` | Foundation WebSocket、系统随机源、CommonCrypto、OpenSSL 密钥协商和 AudioToolbox Opus |
-| `libs/hex_host/mac/desktop.m` | 设置页、授权、文件读写、检查结果呈现和粘贴 |
+| `libs/cloud_asr/config.blood` | 严格限制主机、路径和配置大小，支持直接对象和导出的 configuration。新身份在二次握手成功后才保存 |
+| `libs/cloud_asr/protocol.blood` | Protobuf 字段存在性、签名字段顺序、响应头与错误码 |
+| `libs/cloud_asr/session.blood` | 请求匹配、刷新、预览、润色、最终结果和超时 |
+| `cmd/sakitype/client.blood` | 只在此处装配真实服务，接入 16 kHz PCM、编码、压缩、加密、连接和资源回收 |
+| `libs/host/mac/voice_io.m` | Foundation WebSocket、系统随机源、CommonCrypto、OpenSSL 密钥协商和 AudioToolbox Opus |
+| `libs/host/mac/desktop.m` | 设置页、授权、文件读写、检查结果呈现和粘贴 |
 
 构建使用仓库固定的 Blood 0.0.29 和同一提交的 proto、snappy。保留原 AppKit 宿主。业务和协议用 Blood 编写，应用中仍包含原生系统接口与静态库。TLS 和证书验证交由 Foundation。OpenSSL 只静态链接 libcrypto。
 

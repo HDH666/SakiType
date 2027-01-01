@@ -1,9 +1,0 @@
-Package {
-    name: "hex_dsp"
-    caps: []
-    deps: [Dep { name: "abi" }]
-    batches: [
-        Batch { name: "hex_dsp", include: ["libs/hex_dsp/*.blood"], exclude: ["libs/hex_dsp/*_tests.blood"] }
-        Batch { name: "hex_dsp-tests", marks: [.Leaf], include: ["libs/hex_dsp/*_tests.blood"] }
-    ]
-}

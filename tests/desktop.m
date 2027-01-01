@@ -1,5 +1,5 @@
 // Isolated AppKit state. No app defaults, clipboard, hotkey or audio session.
-#import "../libs/hex_host/mac/desktop.m"
+#import "../libs/host/mac/desktop.m"
 #include <assert.h>
 
 // macOS may put a second gray tile behind translucent small icons.

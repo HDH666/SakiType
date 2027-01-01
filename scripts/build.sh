@@ -20,8 +20,8 @@ fi
 if [[ ! -x .toolchain/blood-0.0.29 || ! -f pkg/.sha256 || ! -d pkg/ui || ! -f pkg/snappy/package.blood || ! -f pkg/proto/package.blood ]]; then
     bash scripts/bootstrap.sh
 fi
-mkdir -p .build libs/hex_host/vendor
-.toolchain/blood-0.0.29 build hex_cmd.main -o .build/SakiType
+mkdir -p .build libs/host/vendor
+.toolchain/blood-0.0.29 build sakitype.main -o .build/SakiType
 stage=$(mktemp -d .build/bundle.XXXXXX)
 trap 'rm -rf "$stage"' EXIT
 app="$stage/SakiType.app"
@@ -29,9 +29,9 @@ res="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$res"
 cp .build/SakiType "$app/Contents/MacOS/SakiType"
 cp resources/Info.plist "$app/Contents/"
-cp resources/SakiType.icns shaders/hex_hud.metal pkg/ui/mac/{ui_types,shaders}.metal.inc "$res/"
-cp LICENSE THIRD_PARTY_NOTICES.md libs/hex_host/vendor/OpenSSL-LICENSE "$res/"
-cp libs/voice/VoiceBuddy-LICENSE "$res/"
+cp resources/SakiType.icns shaders/hud.metal pkg/ui/mac/{ui_types,shaders}.metal.inc "$res/"
+cp LICENSE THIRD_PARTY_NOTICES.md libs/host/vendor/OpenSSL-LICENSE "$res/"
+cp libs/cloud_asr/VoiceBuddy-LICENSE "$res/"
 plutil -lint "$app/Contents/Info.plist"
 if [[ -n "$identity" ]]; then
     local_signing="$(dirname "$identity_file")/local-signing"

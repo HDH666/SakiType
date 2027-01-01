@@ -1,15 +1,15 @@
 Package {
-    name: "hex"
+    name: "core"
     caps: [.Fs]
     deps: [
-        Dep { name: "hex_host", allow_ffi: true }
+        Dep { name: "host", allow_ffi: true }
         Dep { name: "abi" }
         Dep { name: "ui", allow_ffi: true }
         Dep { name: "ui.tokens" }
-        Dep { name: "hex_dsp" }
+        Dep { name: "dsp" }
     ]
     batches: [
-        Batch { name: "hex", include: ["src/*.blood"], exclude: ["src/*_tests.blood"] }
-        Batch { name: "hex-tests", marks: [.Leaf], include: ["src/*_tests.blood"] }
+        Batch { name: "core", include: ["src/*.blood"], exclude: ["src/*_tests.blood"] }
+        Batch { name: "core-tests", marks: [.Leaf], include: ["src/*_tests.blood"] }
     ]
 }
