@@ -51,7 +51,7 @@ static NSWindow *hud_window(void) {
     NSWindow *w = cached;
     if (w) return w;
     for (NSWindow *candidate in NSApp.windows) {
-        if ([candidate.title isEqualToString:@"Hex Cloud HUD"]) {
+        if ([candidate.title isEqualToString:@"SakiType HUD"]) {
             cached = candidate;
             return candidate;
         }

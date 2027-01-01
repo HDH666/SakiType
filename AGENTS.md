@@ -1,4 +1,4 @@
-# Hex Cloud 开发约定
+# SakiType 开发约定
 
 在本仓库工作的开发者与编码助手先读 [产品需求](docs/cloud/PRD.md)、[里程碑](PLAN.md) 和 [架构决策](docs/cloud/ARCHITECTURE.md)。[上游说明](docs/cloud/UPSTREAM-AGENTS.md)仅用于理解 Blood Hex。日常构建以本项目开发手册为准。
 

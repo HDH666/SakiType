@@ -26,7 +26,7 @@ pub struct CloudHud {
 }
 
 pub fn CloudHud.open(resources: [u8]) -> CloudHud needs { ui.WindowHost, std.sys.Fs } {
-    let panel = ui.Window.open(HUD_WIN_W.to_f32(), HUD_WIN_H.to_f32(), "Hex Cloud HUD", ui.tokens.Theme.Dark,
+    let panel = ui.Window.open(HUD_WIN_W.to_f32(), HUD_WIN_H.to_f32(), "SakiType HUD", ui.tokens.Theme.Dark,
         ui.SurfaceMode.OverlayHud { start_hidden: true, ignores_mouse: true })
     let dir = slice_to_str_or(resources, resources.len(), "")
     if hs_build_hud_library_msl("${dir}/hex_hud.metal", dir) is .Some(shader) {

@@ -1,8 +1,10 @@
-# Hex Cloud 第三方声明
+# SakiType 第三方声明
 
-Hex Cloud 基于 MIT 许可的 anomalyco/hex Blood 分支。识别服务协议实现和兼容测试改写自 junyudev/voicebuddy 的 crates/voice-buddy，版本 ccb8cb1。应用资源内附 LICENSE 和 VoiceBuddy-LICENSE。
+SakiType 基于 MIT 许可的 anomalyco/hex Blood 分支。识别服务协议实现和兼容测试改写自 junyudev/voicebuddy 的 crates/voice-buddy，版本 ccb8cb1。应用资源内附 LICENSE 和 VoiceBuddy-LICENSE。
 
 Opus 编码由 macOS AudioToolbox 提供。OpenSSL 3 的 libcrypto 静态链接进应用，安装包附带 OpenSSL-LICENSE。OpenSSL 使用 Apache License 2.0。
+
+README 插图与应用图标是以《BanG Dream! It's MyGO!!!!!》丰川祥子为原型的同人创作。项目与原作官方无关。
 
 ### Blood Standard Library and Packages
 

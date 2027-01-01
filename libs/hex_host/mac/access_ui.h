@@ -56,7 +56,7 @@ static void checkAccess(BOOL automatic) {
     NSInteger state=mic+4*ax+8*offer+16*listening+32*blocked+64*(identity!=nil);
     if (state!=lastAccess || !automatic) {
         if (state!=lastAccess) {
-            fprintf(stderr,"[Hex Cloud] mic=%d accessibility=%d listener=%d secure=%d configured=%d\n",
+            fprintf(stderr,"[SakiType] mic=%d accessibility=%d listener=%d secure=%d configured=%d\n",
                 mic,ax,listening,blocked,identity!=nil);
         }
         lastAccess=state;

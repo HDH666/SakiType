@@ -104,7 +104,7 @@ static CloudController *controller;
 - (void)menu {
     NSMenu *menu = [NSMenu new];
     NSArray *names = @[tr(@"设置…",@"Settings…"),tr(@"历史记录",@"History"),
-        tr(@"重试上次听写",@"Retry last dictation"),tr(@"丢弃录音",@"Discard recording"),tr(@"退出 Hex Cloud",@"Quit Hex Cloud")];
+        tr(@"重试上次听写",@"Retry last dictation"),tr(@"丢弃录音",@"Discard recording"),tr(@"退出 SakiType",@"Quit SakiType")];
     for (NSUInteger i=0;i<names.count;i++) {
         if (i==4) [menu addItem:NSMenuItem.separatorItem];
         NSMenuItem *mi = [menu addItemWithTitle:names[i] action:i<2 ? @selector(show:) : @selector(command:) keyEquivalent:i==4 ? @"q" : @""];
@@ -329,7 +329,7 @@ static CloudController *controller;
     [icon.widthAnchor constraintEqualToConstant:44].active=YES;
     [icon.heightAnchor constraintEqualToConstant:44].active=YES;
     [header addArrangedSubview:icon];
-    [header addArrangedSubview:label(@"Hex Cloud",23,YES)];
+    [header addArrangedSubview:label(@"SakiType",23,YES)];
     NSBundle *bundle=NSBundle.mainBundle;
     NSString *version=[bundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
     NSString *build=[bundle objectForInfoDictionaryKey:@"CFBundleVersion"];
@@ -421,12 +421,11 @@ static CloudController *controller;
 @end
 
 static void setIcon(BOOL active) {
-    NSString *file=active ? @"menubar-recording@2x" : @"menubar-idle@2x";
-    NSImage *img=[[NSImage alloc] initWithContentsOfFile:[NSBundle.mainBundle pathForResource:file ofType:@"png"]];
-    if (!img) img=[NSImage imageWithSystemSymbolName:@"waveform" accessibilityDescription:@"Hex Cloud"];
-    img.size=NSMakeSize(18,18);
-    img.template=!active;
-    item.button.image=img;
+    NSString *symbol=active ? @"waveform" : @"headphones";
+    NSImage *img=[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:@"SakiType"];
+    item.button.image=[img imageWithSymbolConfiguration:
+        [NSImageSymbolConfiguration configurationWithPointSize:15 weight:NSFontWeightMedium]];
+    item.button.contentTintColor=active ? NSColor.systemRedColor : nil;
 }
 
 void cloud_init(void) {
@@ -439,7 +438,7 @@ void cloud_init(void) {
         NSData *saved=loadVoiceConfig(voiceDirectory(),&missing);
         identity=saved;
         configBroken=!missing && !identity;
-        fprintf(stderr,"[Hex Cloud] build=%s\n", [[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleVersion"] UTF8String]);
+        fprintf(stderr,"[SakiType] build=%s\n", [[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleVersion"] UTF8String]);
         controller=[CloudController new];
         item=[NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
         setIcon(NO);
@@ -447,7 +446,7 @@ void cloud_init(void) {
         window=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,512,610)
             styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable
             backing:NSBackingStoreBuffered defer:NO];
-        window.title=@"Hex Cloud";
+        window.title=@"SakiType";
         window.releasedWhenClosed=NO;
         window.delegate=controller;
         [window center];

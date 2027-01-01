@@ -2,9 +2,9 @@
 # Package a copy of the tested app. Never re-sign the development installation.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-source_app=".build/test/Hex Cloud.app"
+source_app=".build/test/SakiType.app"
 version=$(plutil -extract CFBundleShortVersionString raw "$source_app/Contents/Info.plist")
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+[[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
 if [[ $# != 1 || "$1" != "v$version" ]]; then
     echo "版本标签应为 v$version" >&2
     exit 1
@@ -12,9 +12,9 @@ fi
 stage=$(mktemp -d .build/release.XXXXXX)
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/image"
-app="$stage/image/Hex Cloud.app"
+app="$stage/image/SakiType.app"
 ditto "$source_app" "$app"
-[[ "$(lipo -archs "$app/Contents/MacOS/hex-cloud")" == arm64 ]]
+[[ "$(lipo -archs "$app/Contents/MacOS/SakiType")" == arm64 ]]
 [[ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" == app.hexcloud.dictation ]]
 if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
     [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == "refs/tags/v$version" ||
@@ -28,8 +28,8 @@ else
 fi
 codesign --verify --deep --strict --verbose=2 "$app"
 ln -s /Applications "$stage/image/Applications"
-name="Hex-Cloud-$version-arm64.dmg"
-hdiutil create -volname "Hex Cloud $version" -srcfolder "$stage/image" -format UDZO -fs HFS+ "$stage/$name"
+name="SakiType-$version-arm64.dmg"
+hdiutil create -volname "SakiType $version" -srcfolder "$stage/image" -format UDZO -fs HFS+ "$stage/$name"
 hdiutil verify "$stage/$name"
 mkdir -p "artifacts/$version"
 mv "$stage/$name" "artifacts/$version/"

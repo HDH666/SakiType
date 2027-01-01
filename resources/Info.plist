@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Hex Cloud</string>
-<key>CFBundleDisplayName</key><string>Hex Cloud</string>
+<key>CFBundleName</key><string>SakiType</string>
+<key>CFBundleDisplayName</key><string>SakiType</string>
 <key>CFBundleIdentifier</key><string>app.hexcloud.dictation</string>
-<key>CFBundleExecutable</key><string>hex-cloud</string>
-<key>CFBundleIconFile</key><string>BloodHex.icns</string>
+<key>CFBundleExecutable</key><string>SakiType</string>
+<key>CFBundleIconFile</key><string>SakiType.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.3</string>
-<key>CFBundleVersion</key><string>20</string>
+<key>CFBundleShortVersionString</key><string>0.1</string>
+<key>CFBundleVersion</key><string>22</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>

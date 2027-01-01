@@ -2,7 +2,7 @@ name: 构建与发布
 on:
   workflow_dispatch:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    tags: ['v[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
         run: |
           test "$(uname -m)" = arm64
           version=$(plutil -extract CFBundleShortVersionString raw resources/Info.plist)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             test "$GITHUB_REF_NAME" = "v$version"
             test -s "docs/releases/$version.md"
@@ -75,9 +75,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          dmg="Hex-Cloud-$version-arm64.dmg"
+          dmg="SakiType-$version-arm64.dmg"
           test -s "$dmg"
           sha256sum -c SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" "$dmg" SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
-            --title "Hex Cloud $version" --notes-file notes.md
+            --title "SakiType $version" --notes-file notes.md

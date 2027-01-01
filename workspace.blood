@@ -1,4 +1,4 @@
-/// Hex Cloud: macOS host, HUD, DSP and cloud dictation.
+/// SakiType: macOS host, HUD, DSP and cloud dictation.
 Workspace {
     toolchain: "0.0.29"
     members: [

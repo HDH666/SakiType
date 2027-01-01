@@ -8,7 +8,7 @@ test "云听写字幕保留完整的中文尾字" {
 
 test "中文字符按全宽估算，预览不超过浮窗边界" {
     assert approx_text_w("中文", 12.0) == 24.0
-    assert hud_toast_width("中英混合 Hex Cloud", 100.0) <= 76.0
+    assert hud_toast_width("中英混合 SakiType", 100.0) <= 76.0
 }
 
 test "听写浮窗可以从录音切到等待再隐藏" {

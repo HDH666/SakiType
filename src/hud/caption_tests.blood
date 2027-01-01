@@ -12,9 +12,9 @@ test "Live Words: the service revises Chinese without inserting spaces" {
     cap.set_text_approx("中文")
     assert cap.words.len() == 2
     assert cap.total_w == 30.0
-    cap.set_text_approx("使用 Hex Cloud 听写")
-    assert cap.words[2].text == " Hex"
-    assert cap.words[3].text == " Cloud"
+    cap.set_text_approx("使用 SakiType App 听写")
+    assert cap.words[2].text == " SakiType"
+    assert cap.words[3].text == " App"
 }
 
 test "Live Words: orb expands, scrolls, then clears between takes" {

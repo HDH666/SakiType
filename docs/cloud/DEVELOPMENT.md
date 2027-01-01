@@ -34,15 +34,15 @@ BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 check
 
 ## 整包验证
 
-运行 bash scripts/test.sh，产物写入 .build/test/Hex Cloud.app，保留当前已授权的日用包。脚本按顺序验证原生接口、Blood 云端识别客户端、DSP 和个人自用应用包。测试只选择本项目的用例，避免将整个上游 pkg 工作区测试作为产品验收。首次构建需联网下载依赖，之后可重复使用编译缓存。
+运行 bash scripts/test.sh，产物写入 .build/test/SakiType.app，保留当前已授权的日用包。脚本按顺序验证原生接口、Blood 云端识别客户端、DSP 和个人自用应用包。测试只选择本项目的用例，避免将整个上游 pkg 工作区测试作为产品验收。首次构建需联网下载依赖，之后可重复使用编译缓存。
 
-运行 `bash scripts/build.sh` 构建，再用 `open ".build/Hex Cloud.app"` 启动。日用包和测试包都复用本机配置。不要同时启动两个包。
+运行 `bash scripts/build.sh` 构建，再用 `open ".build/SakiType.app"` 启动。日用包和测试包都复用本机配置。不要同时启动两个包。
 
 ## 本地签名身份
 
 本机使用登录钥匙串内的 Hex Cloud Local Development 代码签名身份。配置文件 `~/Library/Application Support/Hex Cloud/signing-identity` 仅保存该证书的 40 位十六进制 SHA-1 指纹，用于选择证书。私钥保留在钥匙串中。日常只运行原构建命令，清理 .build 不影响证书。
 
-构建后用 `codesign -dr - ".build/Hex Cloud.app"` 查看指定要求，两次构建应保留相同的应用标识和叶证书指纹。切换签名身份后先确认第一版辅助功能已授权、快捷键正常，再重建、重启并检查第二版授权与实际事件监听。只检查签名不足以证明授权保留。
+构建后用 `codesign -dr - ".build/SakiType.app"` 查看指定要求，两次构建应保留相同的应用标识和叶证书指纹。切换签名身份后先确认第一版辅助功能已授权、快捷键正常，再重建、重启并检查第二版授权与实际事件监听。只检查签名不足以证明授权保留。
 
 未配置身份的机器或显式使用 `--unsigned` 时保留链接器临时签名，更新后可能需要重新授权。已有配置但签名失败时，先检查钥匙串中的证书及私钥。不要用临时签名覆盖已授权的日用包。
 
@@ -52,14 +52,14 @@ BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 check
 
 ## GitHub Actions 发布
 
-[构建与发布工作流](../../.github/workflows/release.yml)在 Apple 芯片 macOS 运行器执行。仅推送形如 `v1.2.3` 的发布标签才自动启动 CI，产物在 Actions 保留 7 天。标签必须匹配应用版本。普通提交和拉取请求不运行 CI，需要手动打包时，在 Actions → 构建与发布 → Run workflow 选择 main。手动构建使用固定签名，不需要发布说明，也不会发布 Release。
+[构建与发布工作流](../../.github/workflows/release.yml)在 Apple 芯片 macOS 运行器执行。仅推送形如 `v0.1` 或 `v1.2.3` 的发布标签才自动启动 CI，产物在 Actions 保留 7 天。标签必须匹配应用版本。普通提交和拉取请求不运行 CI，需要手动打包时，在 Actions → 构建与发布 → Run workflow 选择 main。手动构建使用固定签名，不需要发布说明，也不会发布 Release。
 
 1. 更新 `resources/Info.plist` 的短版本号和递增构建号，准备 `docs/releases/<版本号>.md`，同步 README、计划和验收记录。
 2. 在本地运行 `bash scripts/test.sh`，通过后将变更推送到 HDH666/Hex-Cloud 的 main。发布前确认标签指向通过测试的公开提交。此开发工作区的公开远端名为 public，origin 指向上游。
-3. 以 0.1.3 为例，在确认目标提交后执行 `git tag -a v0.1.3 public/main -m '发布 Hex Cloud 0.1.3'`，再执行 `git push public refs/tags/v0.1.3`。不要重复使用已发布的版本号。
-4. 标签构建会重新执行离线测试，用固定 CI 证书签署测试完成的应用。打包脚本检查架构、标识和版本，生成并校验 DMG。独立的 Ubuntu 发布任务下载该次产物，检查 SHA-256 后创建标题为 Hex Cloud 加版本号的 Release。只授予发布任务 contents: write，不需要上传本地证书、令牌或语音配置。
+3. 以 0.1 为例，在确认目标提交后执行 `git tag -a v0.1 public/main -m '发布 SakiType 0.1'`，再执行 `git push public refs/tags/v0.1`。不要重复使用已发布的版本号。
+4. 标签构建会重新执行离线测试，用固定 CI 证书签署测试完成的应用。打包脚本检查架构、标识和版本，生成并校验 DMG。独立的 Ubuntu 发布任务下载该次产物，检查 SHA-256 后创建标题为 SakiType 加版本号的 Release。只授予发布任务 contents: write，不需要上传本地证书、令牌或语音配置。
 5. 核对 Release 附件，下载 DMG 和 SHA256SUMS.txt 后执行 `shasum -a 256 -c SHA256SUMS.txt`。CI 与开发机使用不同证书，切换时可能需要重新授权。日常本地构建仍使用本机原签名配置。
 
-本地复查可依次执行 `bash scripts/test.sh` 与 `bash scripts/package-release.sh v0.1.3`。输出在 `artifacts/0.1.3/`。打包过程只重新签名副本，不会替换已安装应用。若外部下载临时失败，可在 Actions 重跑失败任务。若发布中断，先检查同名草稿和附件，避免重复发布。
+本地复查可依次执行 `bash scripts/test.sh` 与 `bash scripts/package-release.sh v0.1`。输出在 `artifacts/0.1/`。打包过程只重新签名副本，不会替换已安装应用。若外部下载临时失败，可在 Actions 重跑失败任务。若发布中断，先检查同名草稿和附件，避免重复发布。
 
 GitHub 环境 ci-signing 仅允许 main 分支和 v* 标签。HEX_CLOUD_CI_P12 保存专用 PKCS#12 的 Base64，HEX_CLOUD_CI_PASSWORD 保存导出密码。resources/ci-signing.sha1 记录公开证书指纹。更换证书会改变应用身份。本地打包脚本使用临时签名副本。

@@ -15,11 +15,16 @@ clang -Wall -Wextra -Werror -fobjc-arc tests/desktop.m libs/hex_host/mac/{audio_
 .build/desktop-tests
 clang -Wall -Wextra -Werror -fobjc-arc -Ilibs/hex_host/vendor/include -fsyntax-only libs/hex_host/mac/*.m
 .toolchain/blood-0.0.29 check
-HEX_CLOUD_TEST_BUILD=1 scripts/build.sh
+SAKITYPE_TEST_BUILD=1 scripts/build.sh
 .toolchain/blood-0.0.29 test libs/voice/*_tests.blood cmd/hex/*_tests.blood libs/hex_dsp/*_tests.blood src/hud/*_tests.blood src/dictation_tests.blood
-app='.build/test/Hex Cloud.app/Contents'
-bin="$app/MacOS/hex-cloud"
+app='.build/test/SakiType.app/Contents'
+bin="$app/MacOS/SakiType"
 test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.hexcloud.dictation
+for key in CFBundleName CFBundleDisplayName CFBundleExecutable; do
+    test "$(plutil -extract "$key" raw "$app/Info.plist")" = SakiType
+done
+test "$(plutil -extract CFBundleIconFile raw "$app/Info.plist")" = SakiType.icns
+cmp resources/SakiType.icns "$app/Resources/SakiType.icns"
 symbols=$(nm "$bin")
 deps=$(otool -L "$bin")
 # Keep the system prompt confined to the user-initiated recovery action.
@@ -35,4 +40,4 @@ if grep -E '(_wt_(valid|check|register|open|feed|finish|poll|close)$|__rust_|/op
 grep -q "_AudioConverterFillComplexBuffer" <<<"$symbols"
 if grep -Ei 'opus_encode|libopus|ggml|transcribe_shim|hex_asr_shim|CoreML.framework' <<<"$deps $symbols"; then exit 1; fi
 if find "$app" -iname '*.gguf' -o -iname '*.mlmodel*' -o -iname '*.onnx' | grep .; then exit 1; fi
-echo 'Hex Cloud 离线检查通过'
+echo 'SakiType 离线检查通过'

@@ -1,10 +1,10 @@
-# Hex Cloud 上游跟踪
+# SakiType 上游跟踪
 
 维护范围为 M5 / HC-11。云端听写出现异常时，先查 Voice Buddy 的云端识别模块。按键、收音或粘贴异常查 Blood Hex。编译和官方包兼容性查 Blood。这里只记录人工核对结果，没有自动同步或定时检查。
 
 ## 版本记录
 
-核对日期使用北京时间。Hex Cloud 构建 10，代码基线 `a27ff83`。
+核对日期使用北京时间。SakiType 构建 10，代码基线 `a27ff83`。
 
 | 上游 | 本项目采用的基线 | 上次核对到的位置 | 核对日期 | 结论 |
 | --- | --- | --- | --- | --- |
@@ -16,7 +16,7 @@
 
 ## 云端识别模块重点
 
-Voice Buddy 是协议参考，Hex Cloud 不会随它发布而更新。上游路径均相对 `crates/voice-buddy/src/`。旧版 Rust 快照可在本仓库 `2c97425` 的旧客户端源码目录查阅。
+Voice Buddy 是协议参考，SakiType 不会随它发布而更新。上游路径均相对 `crates/voice-buddy/src/`。旧版 Rust 快照可在本仓库 `2c97425` 的旧客户端源码目录查阅。
 
 | 上游文件 | 关注的行为 | 本地对应实现 |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Voice Buddy 是协议参考，Hex Cloud 不会随它发布而更新。上游路�
 
 ### 尚未采用的差异
 
-- **待评估 · 长录音重试**。[上游 burst_options](https://github.com/junyudev/voicebuddy/blob/0cc89f63792cc29ccaba1ccc4891c7c4c248d65d/crates/voice-buddy/src/session.rs#L430-L450) 给整段上传的最终等待时间增加录音时长的 15%，总计最多 60 秒。Hex Cloud 手动重试复用流式客户端，最终等待固定为 6 秒。若长录音重试出现超时，先用合成音频和模拟延迟复现。普通按住听写和润色计时保持独立。
+- **待评估 · 长录音重试**。[上游 burst_options](https://github.com/junyudev/voicebuddy/blob/0cc89f63792cc29ccaba1ccc4891c7c4c248d65d/crates/voice-buddy/src/session.rs#L430-L450) 给整段上传的最终等待时间增加录音时长的 15%，总计最多 60 秒。SakiType 手动重试复用流式客户端，最终等待固定为 6 秒。若长录音重试出现超时，先用合成音频和模拟延迟复现。普通按住听写和润色计时保持独立。
 - **跳过 · GPT 听写**。新增的 [ogg.rs](https://github.com/junyudev/voicebuddy/blob/0cc89f63792cc29ccaba1ccc4891c7c4c248d65d/crates/voice-buddy/src/ogg.rs) 用于 GPT 上传。云端听写继续使用原有的 Opus 封装。
 - **服务端风险**。以上结论来自源码对照。服务端可能先于社区客户端变化。若突然无法注册或识别，即便上游没有提交，也要区分本地权限、网络连接和协议兼容问题。
 

@@ -18,4 +18,4 @@ curl --fail --silent --show-error --location --retry 3 --output "$archive" \
 echo "d1a532150adaf90048260d76359261aa716abafc45c53c5dc18845029184334a  $archive" | shasum -a 256 -c -
 tar -xzf "$archive" -C "$dir" --strip-components 1
 "$dir/rcodesign" sign --timestamp-url none --p12-file "$dir/ci.p12" \
-    --p12-password-file "$dir/password" ".build/test/Hex Cloud.app"
+    --p12-password-file "$dir/password" ".build/test/SakiType.app"
