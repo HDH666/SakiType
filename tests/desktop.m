@@ -139,7 +139,9 @@ int main(void) {
         const char *sample="听写。";
         cloud_display(1,(const uint8_t *)sample,strlen(sample));
         assert([hud.caption isEqual:[@"听写。" dataUsingEncoding:NSUTF8StringEncoding]]);
+        CloudController *originalController=controller;
         cloud_display(3,(const uint8_t *)sample,strlen(sample));
+        assert(controller==originalController && controller.window.delegate==controller);
         assert([controller.history.firstObject[@"text"] isEqual:@"听写"] && [controller.lastResult isEqual:@"听写"]);
         hud.mode=1;
         controller.page=1;

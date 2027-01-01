@@ -295,7 +295,6 @@ static void deliver(NSString *s) {
         NSMutableArray *rows=controller.history.mutableCopy;
         [rows insertObject:@{@"text":s,@"time":NSDate.date} atIndex:0];
         while (rows.count>100) [rows removeLastObject];
-        controller=[CloudController new];
         controller.history=rows;
         [prefs setObject:rows forKey:@"history"];
         if (controller.page==2 && controller.window.visible) [controller list];
