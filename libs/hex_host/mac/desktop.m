@@ -330,6 +330,13 @@ static CloudController *controller;
     [icon.heightAnchor constraintEqualToConstant:44].active=YES;
     [header addArrangedSubview:icon];
     [header addArrangedSubview:label(@"Hex Cloud",23,YES)];
+    NSBundle *bundle=NSBundle.mainBundle;
+    NSString *version=[bundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
+    NSString *build=[bundle objectForInfoDictionaryKey:@"CFBundleVersion"];
+    if (version.length && build.length) {
+        NSString *format=tr(@"v%@ · 构建 %@",@"v%@ · Build %@");
+        [header addArrangedSubview:label([NSString stringWithFormat:format,version,build],12,NO)];
+    }
     [body addArrangedSubview:header];
     NSSegmentedControl *tabs=[NSSegmentedControl segmentedControlWithLabels:@[
         tr(@"通用",@"General"),tr(@"输出",@"Output"),tr(@"历史记录",@"History")]
