@@ -14,7 +14,7 @@
 | libs/voice | 无 I/O 的配置、协议、会话和重试 |
 | cmd/hex/client.blood | 连接、注册、上传、轮询和释放 |
 | libs/hex_host/mac/voice_io.m | 系统网络、编码器、随机数和密码库适配 |
-| scripts/build.sh | 生成独立应用，标识为 app.hexcloud.dictation |
+| scripts/build.sh | 生成独立应用，标识为 app.sakitype.dictation |
 
 ## D2　隔离 CloudIO
 
@@ -50,7 +50,7 @@ HC-10 使用本机登录钥匙串中的专用自签名身份。只在应用资�
 
 ## D7　本地识别配置
 
-HC-02 沿用 Voice Buddy 的文件格式。应用在自己的 Application Support/Hex Cloud 目录读取 voice-buddy.json。目录 0700，文件 0600，配置上限 1 MiB，禁止符号链接。写入同目录临时文件并原子替换。启动调用云端识别客户端的本地解析器，不联网。缺失或损坏时允许用户重新启用或导入。证书继续用于构建，应用运行时不使用钥匙串或 XPC 存取配置。
+HC-02 沿用 Voice Buddy 的文件格式。应用在自己的 Application Support/SakiType 目录读取 voice-buddy.json。目录 0700，文件 0600，配置上限 1 MiB，禁止符号链接。写入同目录临时文件并原子替换。启动调用云端识别客户端的本地解析器，不联网。缺失或损坏时允许用户重新启用或导入。证书继续用于构建，应用运行时不使用钥匙串或 XPC 存取配置。
 
 ## D8　HC-11 取代 D2 的 Rust 客户端边界
 
@@ -118,7 +118,7 @@ HC-18 取代 HC-17 的临时签名策略。GitHub 的 ci-signing 环境仅允许
 
 ## D15　HC-19 应用更名
 
-SakiType.app 的可执行文件、应用图标和发布附件统一使用 SakiType。浮窗由 Blood 和 AppKit 按相同标题关联。菜单栏启动时设置一次声波气泡模板图标，颜色跟随系统。听写状态变化只更新按钮的辅助功能标签。保留 app.hexcloud.dictation、原签名身份和 Application Support/Hex Cloud 路径，避免迁移配置或拆分偏好域。新旧应用共享数据，应先退出旧版再启动新版。回退时退出新版并重新打开旧版。历史发布附件不改名。
+SakiType.app 的可执行文件、应用图标和发布附件统一使用 SakiType。浮窗由 Blood 和 AppKit 按相同标题关联。菜单栏启动时设置一次声波气泡模板图标，颜色跟随系统。听写状态变化只更新按钮的辅助功能标签。从构建 27 起，签名与数据隔离遵循 D18。
 
 ## D16　HC-20 本地正则
 
@@ -127,3 +127,7 @@ SakiType.app 的可执行文件、应用图标和发布附件统一使用 SakiTy
 ## D17　HC-21 浮窗配色
 
 Blood 调色板控制点阵和非原生底色，字幕启用珍珠边缘材质。Metal 负责蓝白边光，AppKit 设置原生玻璃色调。原生玻璃不可用时沿用 Blood 胶囊背景。无需新增纹理、计时器或设置项。
+
+## D18　HC-22 独立签名和配置
+
+构建 27 使用 `app.sakitype.dictation` 作为应用标识与偏好域，配置仅从 `Application Support/SakiType` 读取。旧版历史、快捷键、授权和账号配置不自动导入。本地与 CI 使用不同的固定证书，按标识和叶证书指纹验签。已配置签名时缺少密钥或校验失败均停止构建。回退时退出新应用，再打开原安装包，两个版本各自读取自己的配置。

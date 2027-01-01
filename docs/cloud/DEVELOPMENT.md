@@ -40,15 +40,15 @@ BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 check
 
 ## 本地签名身份
 
-本机使用登录钥匙串内的 Hex Cloud Local Development 代码签名身份。配置文件 `~/Library/Application Support/Hex Cloud/signing-identity` 仅保存该证书的 40 位十六进制 SHA-1 指纹，用于选择证书。私钥保留在钥匙串中。日常只运行原构建命令，清理 .build 不影响证书。
+本地签名可选。构建从 `~/Library/Application Support/SakiType/signing-identity` 读取 40 位十六进制证书指纹。开发机使用独立的 SakiType Local Development 证书。在同目录的 `local-signing/` 中配置 rcodesign、signing.p12 和 password 时，直接签名，无需导入钥匙串。该目录仅限本人访问，禁止提交凭据。未创建该目录时，使用钥匙串内与指纹匹配的身份。
 
 构建后用 `codesign -dr - ".build/SakiType.app"` 查看指定要求，两次构建应保留相同的应用标识和叶证书指纹。切换签名身份后先确认第一版辅助功能已授权、快捷键正常，再重建、重启并检查第二版授权与实际事件监听。只检查签名不足以证明授权保留。
 
-未配置身份的机器或显式使用 `--unsigned` 时保留链接器临时签名，更新后可能需要重新授权。已有配置但签名失败时，先检查钥匙串中的证书及私钥。不要用临时签名覆盖已授权的日用包。
+未配置身份的机器或显式使用 `--unsigned` 时保留链接器临时签名，更新后可能需要重新授权。若签名失败，请检查已配置的签名工具、证书和指纹。不要用临时签名覆盖已授权的日用包。
 
 ### 本地识别配置
 
-日用包在 `~/Library/Application Support/Hex Cloud/voice-buddy.json` 读写凭据。该文件为明文，同一用户下的程序可能读取。不要将它或内容复制到日志、问题报告或仓库。设置页的清除配置只删除这个文件，保留签名证书与指纹配置。运行 `bash scripts/test.sh` 会用合成数据检查文件权限、读写、非正常路径与清除行为，同时检查应用包未捆绑 XPC 服务。
+日用包在 `~/Library/Application Support/SakiType/voice-buddy.json` 读写凭据。该文件为明文，同一用户下的程序可能读取。不要将它或内容复制到日志、问题报告或仓库。设置页的清除配置只删除这个文件，保留签名证书与指纹配置。运行 `bash scripts/test.sh` 会用合成数据检查文件权限、读写、非正常路径与清除行为，同时检查应用包未捆绑 XPC 服务。
 
 ## GitHub Actions 发布
 
@@ -56,10 +56,12 @@ BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 check
 
 1. 更新 `resources/Info.plist` 的短版本号和递增构建号，准备 `docs/releases/<版本号>.md`，同步 README、计划和验收记录。
 2. 在本地运行 `bash scripts/test.sh`，通过后将变更推送到 HDH666/SakiType 的 main。发布前确认标签指向通过测试的公开提交。此开发工作区的公开远端名为 public，origin 指向上游。
-3. 以 0.1 为例，在确认目标提交后执行 `git tag -a v0.1 public/main -m '发布 SakiType 0.1'`，再执行 `git push public refs/tags/v0.1`。不要重复使用已发布的版本号。
+3. 以未来版本 0.2 为例，在确认目标提交后执行 `git tag -a v0.2 public/main -m '发布 SakiType 0.2'`，再执行 `git push public refs/tags/v0.2`。不要重复使用已发布的版本号。
 4. 标签构建会重新执行离线测试，用固定 CI 证书签署测试完成的应用。打包脚本检查架构、标识和版本，生成并校验 DMG。独立的 Ubuntu 发布任务下载该次产物，检查 SHA-256 后创建标题为 SakiType 加版本号的 Release。只授予发布任务 contents: write，不需要上传本地证书、令牌或语音配置。
 5. 核对 Release 附件，下载 DMG 和 SHA256SUMS.txt 后执行 `shasum -a 256 -c SHA256SUMS.txt`。CI 与开发机使用不同证书，切换时可能需要重新授权。日常本地构建仍使用本机原签名配置。
 
 本地复查可依次执行 `bash scripts/test.sh` 与 `bash scripts/package-release.sh v0.1`。输出在 `artifacts/0.1/`。打包过程只重新签名副本，不会替换已安装应用。若外部下载临时失败，可在 Actions 重跑失败任务。若发布中断，先检查同名草稿和附件，避免重复发布。
 
-GitHub 环境 ci-signing 仅允许 main 分支和 v* 标签。HEX_CLOUD_CI_P12 保存专用 PKCS#12 的 Base64，HEX_CLOUD_CI_PASSWORD 保存导出密码。resources/ci-signing.sha1 记录公开证书指纹。更换证书会改变应用身份。本地打包脚本使用临时签名副本。
+GitHub 环境 ci-signing 仅允许 main 分支和 v* 标签。SAKITYPE_CI_P12 保存专用 PKCS#12 的 Base64，SAKITYPE_CI_PASSWORD 保存导出密码。resources/ci-signing.sha1 记录公开证书指纹。更换证书会改变应用身份。本地打包保留已配置的开发签名，未配置时使用临时签名。
+
+0.1 的构建 27 通过 main 手动打包，并在原 Release 上替换附件。v0.1 标签保留在构建 26。复现新版时请使用 [0.1 发布说明](https://github.com/HDH666/SakiType/releases/tag/v0.1) 中标注的构建提交。

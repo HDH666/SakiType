@@ -8,7 +8,7 @@ if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --unsigned ) ]]; then
     echo 'usage: scripts/build.sh' >&2
     exit 2
 fi
-identity_file="$HOME/Library/Application Support/Hex Cloud/signing-identity"
+identity_file="$HOME/Library/Application Support/SakiType/signing-identity"
 identity=""
 if [[ ${1:-} != --unsigned && -f "$identity_file" ]]; then
     identity=$(cat "$identity_file")
@@ -34,9 +34,15 @@ cp LICENSE THIRD_PARTY_NOTICES.md libs/hex_host/vendor/OpenSSL-LICENSE "$res/"
 cp libs/voice/VoiceBuddy-LICENSE "$res/"
 plutil -lint "$app/Contents/Info.plist"
 if [[ -n "$identity" ]]; then
-    /usr/bin/codesign --force --options runtime --sign "$identity" --timestamp=none "$app"
+    local_signing="$(dirname "$identity_file")/local-signing"
+    if [[ -d "$local_signing" ]]; then
+        "$local_signing/rcodesign" sign --timestamp-url none --p12-file "$local_signing/signing.p12" \
+            --p12-password-file "$local_signing/password" "$app"
+    else
+        /usr/bin/codesign --force --options runtime --sign "$identity" --timestamp=none "$app"
+    fi
     /usr/bin/codesign --verify --strict --verbose=2 \
-        -R="identifier \"app.hexcloud.dictation\" and certificate leaf = H\"$identity\"" "$app"
+        -R="identifier \"app.sakitype.dictation\" and certificate leaf = H\"$identity\"" "$app"
 fi
 out=".build/SakiType.app"
 if [[ "${SAKITYPE_TEST_BUILD:-0}" == 1 ]]; then

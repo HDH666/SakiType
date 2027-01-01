@@ -3,12 +3,12 @@
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>SakiType</string>
 <key>CFBundleDisplayName</key><string>SakiType</string>
-<key>CFBundleIdentifier</key><string>app.hexcloud.dictation</string>
+<key>CFBundleIdentifier</key><string>app.sakitype.dictation</string>
 <key>CFBundleExecutable</key><string>SakiType</string>
 <key>CFBundleIconFile</key><string>SakiType.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.1</string>
-<key>CFBundleVersion</key><string>26</string>
+<key>CFBundleVersion</key><string>27</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>

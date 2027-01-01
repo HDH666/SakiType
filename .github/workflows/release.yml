@@ -41,8 +41,8 @@ jobs:
         run: bash scripts/test.sh
       - name: 使用固定 CI 证书签名
         env:
-          HEX_CLOUD_CI_P12: ${{ secrets.HEX_CLOUD_CI_P12 }}
-          HEX_CLOUD_CI_PASSWORD: ${{ secrets.HEX_CLOUD_CI_PASSWORD }}
+          SAKITYPE_CI_P12: ${{ secrets.SAKITYPE_CI_P12 }}
+          SAKITYPE_CI_PASSWORD: ${{ secrets.SAKITYPE_CI_PASSWORD }}
         run: bash scripts/ci-sign.sh
       - name: 打包并校验
         env:

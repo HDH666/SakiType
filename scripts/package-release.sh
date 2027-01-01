@@ -15,14 +15,18 @@ mkdir "$stage/image"
 app="$stage/image/SakiType.app"
 ditto "$source_app" "$app"
 [[ "$(lipo -archs "$app/Contents/MacOS/SakiType")" == arm64 ]]
-[[ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" == app.hexcloud.dictation ]]
+[[ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" == app.sakitype.dictation ]]
 if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
     [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == "refs/tags/v$version" ||
        "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
     fingerprint=$(cat resources/ci-signing.sha1)
     [[ "$fingerprint" =~ ^[A-F0-9]{40}$ ]]
-    codesign --verify -R="identifier \"app.hexcloud.dictation\" and certificate leaf = H\"$fingerprint\"" "$app"
+    codesign --verify -R="identifier \"app.sakitype.dictation\" and certificate leaf = H\"$fingerprint\"" "$app"
     codesign -dr - "$app"
+elif [[ -f "$HOME/Library/Application Support/SakiType/signing-identity" ]]; then
+    identity=$(cat "$HOME/Library/Application Support/SakiType/signing-identity")
+    [[ "$identity" =~ ^[[:xdigit:]]{40}$ ]]
+    codesign --verify -R="identifier \"app.sakitype.dictation\" and certificate leaf = H\"$identity\"" "$app"
 else
     codesign --force --sign - --timestamp=none "$app"
 fi

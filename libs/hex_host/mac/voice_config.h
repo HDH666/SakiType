@@ -11,7 +11,7 @@ static const NSUInteger voiceLimit=1024*1024;
 static inline NSString *voiceDirectory(void) {
     NSURL *support=[NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
                                                       inDomains:NSUserDomainMask].firstObject;
-    return [support.path stringByAppendingPathComponent:@"Hex Cloud"];
+    return [support.path stringByAppendingPathComponent:@"SakiType"];
 }
 
 static inline int openVoiceDir(NSString *directory) {

@@ -19,7 +19,7 @@ SAKITYPE_TEST_BUILD=1 scripts/build.sh
 .toolchain/blood-0.0.29 test libs/voice/*_tests.blood cmd/hex/*_tests.blood libs/hex_dsp/*_tests.blood src/hud/*_tests.blood src/dictation_tests.blood
 app='.build/test/SakiType.app/Contents'
 bin="$app/MacOS/SakiType"
-test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.hexcloud.dictation
+test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.sakitype.dictation
 for key in CFBundleName CFBundleDisplayName CFBundleExecutable; do
     test "$(plutil -extract "$key" raw "$app/Info.plist")" = SakiType
 done

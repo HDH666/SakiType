@@ -14,7 +14,7 @@ Native voice dictation and transcription app written in **Blood** (`anomalyco/he
 BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.28 check  # semantic store inspection (check, test, lint, show, map)
 ```
 
-On Linux, also run `./scripts/build-transcribe.sh linux-x86_64 --install` (or `linux-arm64`) before testing or building. See [docs/linux-and-windows.md](docs/linux-and-windows.md) for Linux, Windows, and Intel Mac details. `evals/annotate` is a separate private-data-free Annotate evaluation package.
+On Linux, also run `./scripts/build-transcribe.sh linux-x86_64 --install` (or `linux-arm64`) before testing or building. See [docs/linux-and-windows.md](https://github.com/anomalyco/hex/blob/69d0e77cfc80c0dfb020b4e9f9d4a659dbbc17bc/docs/linux-and-windows.md) for Linux, Windows, and Intel Mac details. `evals/annotate` is a separate private-data-free Annotate evaluation package.
 
 ## Related Repositories
 

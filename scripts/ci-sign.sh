@@ -3,13 +3,13 @@ set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$RUNNER_ENVIRONMENT" == github-hosted && "$RUNNER_OS" == macOS ]]
 [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/tags/v* ||
        "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
-: "${HEX_CLOUD_CI_P12:?缺少 CI 证书}" "${HEX_CLOUD_CI_PASSWORD:?缺少证书密码}"
+: "${SAKITYPE_CI_P12:?缺少 CI 证书}" "${SAKITYPE_CI_PASSWORD:?缺少证书密码}"
 umask 077
-dir=$(mktemp -d "$RUNNER_TEMP/hex-sign.XXXXXX")
+dir=$(mktemp -d "$RUNNER_TEMP/sakitype-sign.XXXXXX")
 trap 'rm -rf "$dir"' EXIT
-printf '%s' "$HEX_CLOUD_CI_P12" | /usr/bin/base64 -D > "$dir/ci.p12"
-printf '%s\n' "$HEX_CLOUD_CI_PASSWORD" > "$dir/password"
-unset HEX_CLOUD_CI_P12 HEX_CLOUD_CI_PASSWORD
+printf '%s' "$SAKITYPE_CI_P12" | /usr/bin/base64 -D > "$dir/ci.p12"
+printf '%s\n' "$SAKITYPE_CI_PASSWORD" > "$dir/password"
+unset SAKITYPE_CI_P12 SAKITYPE_CI_PASSWORD
 
 # Verify the signing tool before it can access the signing identity.
 archive="$dir/rcodesign.tar.gz"

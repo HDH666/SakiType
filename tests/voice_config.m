@@ -2,6 +2,7 @@
 #include <assert.h>
 
 int main(void) { @autoreleasepool {
+    assert([voiceDirectory().lastPathComponent isEqualToString:@"SakiType"]);
     NSString *dir=[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
     NSString *path=[dir stringByAppendingPathComponent:@"voice-buddy.json"];
     NSData *first=[@"{\"test\":1}" dataUsingEncoding:NSUTF8StringEncoding];
