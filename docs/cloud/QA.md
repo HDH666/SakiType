@@ -282,3 +282,5 @@ HC-20 构建 37 验证正则区仅有三行且仅一个可编辑输入框，三�
 ## 0.1.2 构建 39 发布前检查
 
 无缓存 Blood 84 项全部执行通过，原生测试、actionlint、固定证书、DMG 和摘要验证通过。签名包更新集成测试通过，含错误签名及篡改拒绝、交换安装与模拟重启失败回退。未实测真实音频。
+
+[GitHub Actions 53079105640](https://github.com/HDH666/SakiType/actions/runs/53079105640) 对 b24299d 执行 84 项 Blood 测试全部通过，原生、签名、镜像和更新回退检查通过。[v0.1.2](https://github.com/HDH666/SakiType/releases/tag/v0.1.2) 已确认为最新正式版。独立下载 DMG 校验结果与 GitHub 摘要及 SHA256SUMS.txt 均一致，SHA-256 为 `dacb45e29463a36571ddcb4af89f5682fdbac08b555ecb7de15e94f0f7139eaf`。本机备份构建 38 后，从菜单检查更新并确认，自动下载安装并重启到 0.1.2 构建 39。旧进程退出，安装包 Contents 与独立下载的镜像逐文件一致，固定证书和键盘监听复核通过。未实测真实语音或播放时音量。
