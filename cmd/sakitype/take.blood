@@ -1,0 +1,102 @@
+namespace sakitype
+
+struct Take {
+    media: Media = Media {}
+    input: u64 = 0
+    client: cloud_asr.Client = cloud_asr.Client {}
+    recording: bool = false
+    tail: core.ReleaseTail = core.ReleaseTail.new()
+    retry_until: u64 = 0
+    last_audio: u64 = 0
+    pcm: Vec<f32> = []
+    pre: dsp.AudioRing = dsp.AudioRing.new(1)
+    pre_ns: u64 = 0
+    prefix: u64 = 0
+    sinc: dsp.ClipResampler16k
+    linear: dsp.LinearResampler
+}
+
+fn status(code: u64) needs { host.Desktop } {
+    let blank: [u8; 1] = [0]
+    host.Desktop.display(code, blank)
+}
+
+fn reset(mut t: Take, code: u64) needs { host.Audio, host.Desktop, host.CloudIO } {
+    t.media.stop()
+    t.client.close()
+    t.tail = core.ReleaseTail.new()
+    t.recording = false
+    if host.Desktop.warm_mic() == 0 { release_input(mut t) }
+    if core.can_retry(code,t.pcm.len(),t.prefix) {
+        t.retry_until = host.Desktop.now() + core.RETRY_WINDOW_NS
+    } else {
+        t.retry_until = 0
+        t.pcm = []
+    }
+    if code < 3 || code > 6 { status(code) }
+}
+
+fn start_take(mut t: Take, retry: bool) needs { host.Audio, host.Desktop, host.CloudIO } {
+    if host.Desktop.secure() != 0 { return }
+    if t.client.socket != 0 {
+        if !retry && t.recording && t.tail.resume() { status(12) }
+        return
+    }
+    if retry && (t.retry_until == 0 || t.pcm.len() == 0) { return }
+    if host.Desktop.can_dictate() == 0 {
+        status(7)
+        return
+    }
+    if !retry {
+        if t.input == 0 { t.input = host.Audio.open_input() }
+        if t.input == 0 {
+            status(8)
+            return
+        }
+        let rate = host.Audio.rate(t.input).to_u32()
+        if rate < 8000 || rate > 384000 {
+            release_input(mut t)
+            status(8)
+            return
+        }
+        t.sinc = dsp.ClipResampler16k.for_rate(rate)
+        t.linear = dsp.LinearResampler.new(rate, 16_000)
+        if t.media.begin() { t.pre.clear() }
+        seed_capture(mut t, rate.to_u64(), host.Desktop.now())
+    }
+    let start = host.Desktop.start_asr(if retry { 1 } else { 0 })
+    if start != 0 {
+        begin_client(mut t.client,0,start-1,host.Desktop.now()/1000000) catch { _ => t.client.close() }
+    }
+    if t.client.socket == 0 {
+        status(5)
+        reset(mut t, 5)
+        return
+    }
+    t.retry_until = 0
+    if retry {
+        t.client.finished = true
+        status(11)
+    } else {
+        t.tail = core.ReleaseTail.new()
+        t.recording = true
+        t.last_audio = host.Desktop.now()
+        status(10)
+    }
+}
+
+fn finish_take(mut t: Take) needs { host.Audio, host.Desktop, host.CloudIO } {
+    if !t.recording { return }
+    capture(mut t)
+    if !t.recording { return }
+    t.recording = false
+    t.media.stop()
+    if host.Desktop.warm_mic() == 0 { release_input(mut t) }
+    if !core.has_speech_samples(t.pcm.len(),t.prefix) {
+        reset(mut t, 0)
+        return
+    }
+    if t.sinc.is_active() { t.sinc.finish(mut t.pcm) }
+    t.client.finished = true
+    status(11)
+}

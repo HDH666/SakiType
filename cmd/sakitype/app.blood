@@ -1,0 +1,105 @@
+namespace sakitype
+
+fn loop_app() needs { ui.WindowHost, std.sys.Fs, host.Audio, host.Desktop, host.CloudIO } {
+    let buf: [u8; 4096] = [0; 4096]
+    let n = host.Desktop.resources(mut buf)
+    let hud = core.CloudHud.open(buf[0..n])
+    let info: [f32; 5] = [0.0; 5]
+    host.Desktop.init_app()
+    let t = Take { sinc: dsp.ClipResampler16k.for_rate(16000), linear: dsp.LinearResampler.new(16000,16000) }
+    let valid = try { let _ = read_config()?; 0u64 } catch { _ => 5u64 }
+    host.Desktop.configured(0,valid,b"")
+    let setup = cloud_asr.Client {}
+    let shortcut = core.Shortcut.new()
+    let hk: u64 = 0
+    let retry_keys_at: u64 = 0
+    let words: [u64; 4] = [0; 4]
+    let text: [u8; 262144] = [0; 262144]
+    loop {
+        let event = hud.poll(t.media.duration != 0 || setup.socket != 0 || t.client.socket != 0 || t.input != 0)
+        let action = host.Desktop.next_event(event)
+        if action == 9 { break }
+        let now = host.Desktop.now()/1000000
+        t.media.tick(now)
+        if action >= 20 && action <= 22 {
+            begin_client(mut setup,action,0,now) catch { _ => {
+                setup.close()
+                host.Desktop.configured(action,5,b"")
+            } }
+        }
+        if setup.socket != 0 {
+            let result = setup.poll([],now,mut text)
+            if result >= 3 {
+                if result == 3 {
+                    let data = cloud_asr.saved(setup.cfg)
+                    host.Desktop.configured(setup.setup,0,data)
+                } else { host.Desktop.configured(setup.setup,result,b"") }
+                setup.close()
+            }
+        }
+        if t.retry_until != 0 && host.Desktop.now() >= t.retry_until { reset(mut t, 0) }
+        if action == 1 { start_take(mut t, true) }
+        if action == 2 { reset(mut t, 0) }
+        if action == 3 {
+            shortcut = core.Shortcut.new()
+            reset(mut t, 0)
+            release_input(mut t)
+        }
+        if host.Desktop.now() >= retry_keys_at {
+            retry_keys_at = host.Desktop.now() + 1_000_000_000
+            let allowed = host.Desktop.trusted() != 0
+            if hk != 0 && (!allowed || host.Desktop.receives_keys(hk) == 0) {
+                let _ = host.Desktop.stop_keys(hk)
+                hk = 0
+                shortcut = core.Shortcut.new()
+                if t.recording { reset(mut t, 0) }
+            }
+            if allowed && hk == 0 { hk = host.Desktop.hotkeys() }
+            host.Desktop.listener(host.Desktop.receives_keys(hk))
+        }
+        if !t.recording {
+            if host.Desktop.warm_mic() == 0 { release_input(mut t) }
+            else if t.input == 0 && host.Desktop.can_dictate() != 0 {
+                t.input = host.Audio.open_input()
+            }
+        }
+        capture(mut t)
+        while host.Desktop.keys(hk, mut words) != 0 {
+            let toggle = host.Desktop.toggle_mode() != 0
+            let key_action = shortcut.step(words[0],words[1],words[2],words[3],host.Desktop.shortcut_mask(),toggle,t.recording)
+            if key_action is .Cancel {
+                if t.client.socket != 0 { reset(mut t, 0) }
+            } else if key_action is .Start {
+                start_take(mut t, false)
+            } else if key_action is .Release && t.recording && !t.tail.pending() {
+                if toggle { finish_take(mut t) }
+                else {
+                    t.tail.begin(host.Desktop.now())
+                    status(11)
+                }
+            }
+        }
+        if t.recording && (t.pcm.len() >= core.MAX_TAKE_SAMPLES || t.tail.due(host.Desktop.now())) {
+            finish_take(mut t)
+        }
+        if t.client.socket != 0 {
+            // Wait for a fresh sample before exposing a warm-mic prefix.
+            let n = core.upload_count(t.pcm.len(),t.prefix)
+            let code = t.client.poll(t.pcm[0..n],host.Desktop.now()/1000000,mut text)
+            if code == 1 || code == 2 { host.Desktop.display(code, text) }
+            if code >= 3 {
+                host.Desktop.display(code, text)
+                reset(mut t, code)
+            }
+        }
+        let size = host.Desktop.hud(mut info, mut buf)
+        hud.paint(host.Desktop.now(), info, buf[0..size])
+        let _ = host.Desktop.active(hk, if t.client.socket != 0 { 1 } else { 0 })
+    }
+    setup.close()
+    reset(mut t, 0)
+    t.media.restore_now()
+    hud.close()
+    release_input(mut t)
+    if hk != 0 { let _ = host.Desktop.stop_keys(hk) }
+}

@@ -50,23 +50,23 @@ fn Media.clear(mut m: Media) {
     m.restoring = false
 }
 
-fn Media.restore_now(mut m: Media) needs { host.Desktop } {
-    if m.device != 0 && m.matches(host.Desktop.output_read(m.device)) {
-        let _ = host.Desktop.output_write(m.device,m.original)
+fn Media.restore_now(mut m: Media) needs { host.Audio, host.Desktop } {
+    if m.device != 0 && m.matches(host.Audio.output_read(m.device)) {
+        let _ = host.Audio.output_write(m.device,m.original)
     }
     m.clear()
 }
 
-fn Media.tick(mut m: Media, now: u64) needs { host.Desktop } {
+fn Media.tick(mut m: Media, now: u64) needs { host.Audio, host.Desktop } {
     if m.device == 0 || m.duration == 0 || now < m.next { return }
-    let current = host.Desktop.output_read(m.device)
+    let current = host.Audio.output_read(m.device)
     if !m.matches(current) {
         if current < 0.0 && now < m.started + m.duration + 300 { m.next = now + 20 }
         else { m.clear() }
         return
     }
     let v = m.value(now)
-    if v != current && host.Desktop.output_write(m.device,v) == 0 {
+    if v != current && host.Audio.output_write(m.device,v) == 0 {
         m.restore_now()
         return
     }
@@ -78,16 +78,16 @@ fn Media.tick(mut m: Media, now: u64) needs { host.Desktop } {
     }
 }
 
-fn Media.begin(mut m: Media) -> bool needs { host.Desktop } {
-    let percent = host.Desktop.setting(4)
+fn Media.begin(mut m: Media) -> bool needs { host.Audio, host.Desktop } {
+    let percent = host.Desktop.media_percent()
     if percent >= 100 { return false }
-    let dev = host.Desktop.output_device()
-    if dev == 0 || host.Desktop.output_playing(dev) == 0 { return false }
+    let dev = host.Audio.output_device()
+    if dev == 0 || host.Audio.output_playing(dev) == 0 { return false }
     if m.device != 0 && m.device != dev { m.restore_now() }
-    m.lower(dev,host.Desktop.output_read(dev),percent,host.Desktop.now()/1000000)
+    m.lower(dev,host.Audio.output_read(dev),percent,host.Desktop.now()/1000000)
 }
 
-fn Media.stop(mut m: Media) needs { host.Desktop } {
+fn Media.stop(mut m: Media) needs { host.Audio, host.Desktop } {
     if m.device != 0 && !m.restoring {
         let goal = m.original
         m.ramp(goal,true,host.Desktop.now()/1000000)

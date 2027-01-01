@@ -1,0 +1,83 @@
+namespace sakitype
+
+fn release_input(mut t: Take) needs { host.Audio, host.Desktop } {
+    if t.input != 0 {
+        let _ = host.Audio.close_input(t.input)
+        t.input = 0
+        t.pre.clear()
+        t.pre_ns = 0
+    }
+}
+
+fn resample(mut t: Take, samples: [f32]) {
+    if t.sinc.is_active() {
+        t.sinc.push(samples, mut t.pcm)
+    } else {
+        let buf: [f32; 8194] = [0.0; 8194]
+        let (_, count) = t.linear.process(samples, mut buf)
+        for i in 0..count { t.pcm.push(buf[i]) }
+    }
+}
+
+// Process the pre-roll and live samples through the same resampler. Keep
+// the prefix local until the microphone supplies new samples for this take.
+fn seed_capture(mut t: Take, rate: u64, now: u64) {
+    t.pcm = []
+    if !t.pre.is_empty() && now - t.pre_ns <= core.PRE_ROLL_NS {
+        let want = core.pre_roll_samples(rate)
+        provide { Arena } {
+            let raw: [f32] = std.slice.new<f32>(want, 0.0)
+            let n = t.pre.snapshot_tail(want, mut raw)
+            let i: u64 = 0
+            while i < n {
+                let end = if i + 4096 < n { i + 4096 } else { n }
+                resample(mut t, raw[i..end])
+                i = end
+            }
+        }
+    }
+    t.pre.clear()
+    t.prefix = t.pcm.len()
+}
+
+fn capture(mut t: Take) needs { host.Audio, host.Desktop, host.CloudIO } {
+    if t.input == 0 { return }
+    if host.Audio.dirty(t.input) != 0 || host.Audio.dropped(t.input) != 0 {
+        release_input(mut t)
+        if t.recording { reset(mut t, 8) }
+        return
+    }
+    let warm = !t.recording && host.Desktop.warm_mic() != 0 && host.Desktop.secure() == 0
+    if !warm { t.pre.clear() }
+    let raw: [f32; 4096] = [0.0; 4096]
+    for _ in 0..64 {
+        let n = host.Audio.drain(t.input, mut raw)
+        if n == 0 { break }
+        if !t.recording {
+            if warm {
+                let now = host.Desktop.now()
+                if t.pre_ns == 0 {
+                    t.pre = dsp.AudioRing.new(core.pre_roll_samples(host.Audio.rate(t.input)))
+                }
+                if now - t.pre_ns > core.PRE_ROLL_NS { t.pre.clear() }
+                t.pre.push_overwrite(raw[0..n])
+                t.pre_ns = now
+            }
+            continue
+        }
+        t.last_audio = host.Desktop.now()
+        let before = t.pcm.len()
+        resample(mut t, raw[0..n])
+        let end = t.pcm.len()
+        if end > before {
+            let db = dsp.level_db(raw[0..n])
+            t.tail.observe(t.last_audio, end - before, db)
+            host.Desktop.level(db)
+        }
+        if end >= core.MAX_TAKE_SAMPLES { break }
+    }
+    if t.recording && host.Desktop.now() > t.last_audio + 2_000_000_000 {
+        release_input(mut t)
+        reset(mut t, 8)
+    }
+}

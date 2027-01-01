@@ -19,13 +19,16 @@ void saki_mac_wake_ui(void) {
 
 static NSData *identity, *candidate;
 static uint64_t setupAction;
-static NSData *caption;
-static BOOL captionChanged, audioDots;
 static int64_t target;
-static int hudMode;
-static uint16_t hudGeneration;
-static float level;
-static double hideTime, nextMicAttempt;
+static struct {
+    NSData *caption;
+    BOOL captionChanged, audioDots;
+    int mode;
+    uint16_t generation;
+    float level;
+    double hideTime;
+} hud;
+static double nextMicAttempt;
 static BOOL settingUp, running, configBroken;
 static uint64_t action;
 static BOOL polishing;
@@ -42,13 +45,13 @@ static void recovery(BOOL enabled) {
 // Trim on a composed character boundary and encode once per service update.
 static void setCaption(NSString *s) {
     if (s.length>256) s=[s substringFromIndex:[s rangeOfComposedCharacterSequenceAtIndex:s.length-256].location];
-    caption=[s dataUsingEncoding:NSUTF8StringEncoding];
-    captionChanged=YES;
+    hud.caption=[s dataUsingEncoding:NSUTF8StringEncoding];
+    hud.captionChanged=YES;
 }
 static void showToast(NSString *s) {
     setCaption(s);
-    hudMode = 3;
-    hideTime = NSProcessInfo.processInfo.systemUptime + 3;
+    hud.mode = 3;
+    hud.hideTime = NSProcessInfo.processInfo.systemUptime + 3;
     banner(s);
 }
 
@@ -79,7 +82,7 @@ static void showToast(NSString *s) {
         else [prefs setInteger:p.indexOfSelectedItem forKey:c.identifier];
     } else [prefs setBool:((NSSwitch *)c).state==NSControlStateValueOn forKey:c.identifier];
     if ([c.identifier isEqual:@"mic"] || [c.identifier isEqual:@"shortcut"] || [c.identifier isEqual:@"toggle"]) action=3;
-    if ([c.identifier isEqual:@"livePreview"]) audioDots=![prefs boolForKey:@"livePreview"];
+    if ([c.identifier isEqual:@"livePreview"]) hud.audioDots=![prefs boolForKey:@"livePreview"];
     showShortcut();
     if ([c.identifier isEqual:@"language"]) { [self menu]; [self refresh]; }
 }
@@ -163,7 +166,7 @@ static void updateDictationLabel(NSButton *button, BOOL active) {
 static void loadPreferences(void) {
     [prefs registerDefaults:@{@"shortcut":@(shortcutIndex(-1)),@"spacing":@YES,@"historyEnabled":@YES,@"paragraph":@YES,@"reduce":@YES,@"warm":@NO,@"livePreview":@NO,
         @"mediaVolume":@20}];
-    audioDots=![prefs boolForKey:@"livePreview"];
+    hud.audioDots=![prefs boolForKey:@"livePreview"];
 }
 
 void cloud_init(void) {
@@ -200,10 +203,10 @@ uint64_t cloud_next(uint64_t event) {
         if (event==9) return 9;
         checkAccess(YES);
         if (event==5) [controller show:nil];
-        if (hideTime && NSProcessInfo.processInfo.systemUptime>=hideTime) {
-            hideTime=0;
+        if (hud.hideTime && NSProcessInfo.processInfo.systemUptime>=hud.hideTime) {
+            hud.hideTime=0;
             setCaption(nil);
-            hudMode=0;
+            hud.mode=0;
         }
         if (setupAction) {
             uint64_t setup=setupAction;
@@ -215,19 +218,12 @@ uint64_t cloud_next(uint64_t event) {
         return cmd;
     }
 }
-uint64_t cloud_setting(uint64_t key) {
-    switch(key) {
-        case 0: return [prefs boolForKey:@"warm"];
-        case 1: {
-            NSInteger i=[prefs integerForKey:@"shortcut"];
-            return shortcutMask(i);
-        }
-        case 2: return [prefs boolForKey:@"toggle"];
-        case 3: return identity.length && !settingUp;
-        case 4: return MAX(0,MIN(100,[prefs integerForKey:@"mediaVolume"]));
-        default: return 0;
-    }
-}
+uint64_t cloud_warm_mic(void) { return [prefs boolForKey:@"warm"]; }
+uint64_t cloud_shortcut_mask(void) { return shortcutMask([prefs integerForKey:@"shortcut"]); }
+uint64_t cloud_toggle_mode(void) { return [prefs boolForKey:@"toggle"]; }
+uint64_t cloud_can_dictate(void) { return identity.length && !settingUp; }
+uint64_t cloud_media_percent(void) { return MAX(0,MIN(100,[prefs integerForKey:@"mediaVolume"])); }
+
 uint64_t cloud_mic(void) {
     @autoreleasepool {
         if (saki_mac_mic_auth_status()!=3) return 0;
@@ -277,20 +273,20 @@ uint64_t cloud_start(uint64_t retry) {
         return preferenceFlags+1;
     }
 }
-void cloud_meter(float db) { level=fmaxf(0,fminf(1,(db+60)/48)); }
+void cloud_meter(float db) { hud.level=fmaxf(0,fminf(1,(db+60)/48)); }
 uint64_t cloud_hud(float *info, uint64_t count, uint8_t *out, uint64_t cap) {
     @autoreleasepool {
         if (count<3) return 0;
-        info[0]=hudMode;
-        info[1]=level;
-        info[2]=hudGeneration;
-        BOOL dots=audioDots && (hudMode==1 || hudMode==2);
+        info[0]=hud.mode;
+        info[1]=hud.level;
+        info[2]=hud.generation;
+        BOOL dots=hud.audioDots && (hud.mode==1 || hud.mode==2);
         if (count>4) info[4]=dots;
-        if (count>3) info[3]=captionChanged && !dots;
-        captionChanged=NO;
-        if (dots || !hudMode || !caption.length || caption.length>cap) return 0;
-        memcpy(out,caption.bytes,caption.length);
-        return caption.length;
+        if (count>3) info[3]=hud.captionChanged && !dots;
+        hud.captionChanged=NO;
+        if (dots || !hud.mode || !hud.caption.length || hud.caption.length>cap) return 0;
+        memcpy(out,hud.caption.bytes,hud.caption.length);
+        return hud.caption.length;
     }
 }
 static void deliver(NSString *s) {
@@ -326,7 +322,7 @@ void cloud_display(uint64_t code,const uint8_t *text,uint64_t cap) {
     @autoreleasepool {
         NSString *s=[[NSString alloc] initWithBytes:text length:strnlen((const char *)text,cap) encoding:NSUTF8StringEncoding];
         // Re-press during release tail stays in the same HUD generation.
-        if (code==12) { hudMode=1; return; }
+        if (code==12) { hud.mode=1; return; }
         if (code==1 || code==2) {
             if (code==2) polishing=YES;
             if (s.length) setCaption(s);
@@ -341,17 +337,17 @@ void cloud_display(uint64_t code,const uint8_t *text,uint64_t cap) {
         running=(code==10 || code==11);
         recovery(code>=4 && code<=6);
         updateDictationLabel(controller.item.button,running);
-        hideTime=0;
-        if (code==11 && hudMode!=1 && hudMode!=2) {
-            hudGeneration++;
+        hud.hideTime=0;
+        if (code==11 && hud.mode!=1 && hud.mode!=2) {
+            hud.generation++;
             setCaption(nil);
         }
         if (code!=11) setCaption(nil);
-        hudMode=0;
-        level=0;
+        hud.mode=0;
+        hud.level=0;
         switch(code) {
-            case 10: hudGeneration++; hudMode=1; break;
-            case 11: hudMode=2; break;
+            case 10: hud.generation++; hud.mode=1; break;
+            case 11: hud.mode=2; break;
             case 3: deliver(formatOutput(s)); break;
             case 4: case 6:
                 showToast(controller.failedDraft.length ? tr(@"润色失败，可从菜单复制草稿或重试",@"Polish failed. Copy draft or retry from the menu.") :

@@ -16,7 +16,7 @@ clang -Wall -Wextra -Werror -fobjc-arc -Ilibs/host/mac tests/desktop.m libs/host
 clang -Wall -Wextra -Werror -fobjc-arc -Ilibs/host/vendor/include -Ilibs/host/mac -fsyntax-only libs/host/mac/*.m libs/host/mac/settings/*.m
 .toolchain/blood-0.0.29 check
 SAKITYPE_TEST_BUILD=1 scripts/build.sh
-.toolchain/blood-0.0.29 test libs/cloud_asr/*_tests.blood cmd/sakitype/*_tests.blood libs/dsp/*_tests.blood src/hud/*_tests.blood src/dictation/shortcut_tests.blood
+.toolchain/blood-0.0.29 test libs/cloud_asr/*_tests.blood cmd/sakitype/*_tests.blood libs/dsp/*_tests.blood src/hud/*_tests.blood src/dictation/*_tests.blood
 app='.build/test/SakiType.app/Contents'
 bin="$app/MacOS/SakiType"
 test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.sakitype.dictation

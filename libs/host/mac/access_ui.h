@@ -56,7 +56,7 @@ static void checkAccess(BOOL automatic) {
     BOOL blocked=saki_mac_hotkey_secure_input_active()!=0;
     BOOL offer=offerInputMonitoring(nextPermission(mic,ax)==Ready, strippedKeys, blocked,
         strippedKeys && CGPreflightListenEventAccess());
-    if (automatic && warnInputMonitoring(offer, running || settingUp || hudMode!=0, &inputWarned)) {
+    if (automatic && warnInputMonitoring(offer, running || settingUp || hud.mode!=0, &inputWarned)) {
         showToast(tr(@"快捷键监听异常，请在设置中开启输入监控",@"Shortcut unavailable. Enable Input Monitoring in Settings."));
     }
     NSInteger state=mic+4*ax+8*offer+16*listening+32*blocked+64*(identity!=nil);

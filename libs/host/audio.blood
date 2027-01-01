@@ -1,0 +1,14 @@
+namespace host
+
+pub extern service Audio {
+    fn open_input() -> u64 = "cloud_mic"
+    fn output_playing(device: u64) -> u64 = "cloud_output_playing"
+    fn output_device() -> u64 = "cloud_output_device"
+    fn output_read(device: u64) -> f32 = "cloud_output_read"
+    fn output_write(device: u64, value: f32) -> u64 = "cloud_output_write"
+    fn close_input(h: u64) -> u64 = "saki_mac_audio_close"
+    fn rate(h: u64) -> u64 = "saki_mac_audio_sample_rate"
+    fn drain(h: u64, mut out: [f32]) -> u64 = "saki_mac_audio_drain"
+    fn dirty(h: u64) -> u64 = "saki_mac_audio_route_dirty"
+    fn dropped(h: u64) -> u64 = "saki_mac_audio_dropped"
+}

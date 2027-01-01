@@ -6,12 +6,13 @@
 
 | 当前代码 | 职责 |
 | --- | --- |
-| cmd/sakitype/main.blood | 快捷键模式、音频分块、松键释放、结束、取消、单次内存重试与过期 |
+| cmd/sakitype/main.blood | 装配窗口、文件、音频、桌面和网络服务 |
+| cmd/sakitype/app.blood、take.blood、capture.blood | 快捷键模式、音频分块、松键释放、结束、取消、单次内存重试与过期 |
 | libs/dsp | 采样率转换、音量与 UTF-8 文本处理 |
 | src/hud、src/hud/dot_scope.blood、shaders | Blood 原生浮窗、动画与字幕预览 |
-| libs/host/desktop.blood | Desktop 和 CloudIO 外部接口声明 |
+| libs/host/desktop.blood、audio.blood、network.blood | Desktop、Audio 和 CloudIO 外部接口声明 |
 | libs/host/mac | 热键、音频设备、系统授权、本地 JSON、精简设置、历史和剪贴板 |
-| libs/cloud_asr | 无 I/O 的配置、协议、会话和重试 |
+| libs/cloud_asr/{config,protocol,session}.blood | 无 I/O 的配置、协议、会话和重试 |
 | libs/cloud_asr/client.blood | 连接、注册、上传、轮询和释放 |
 | libs/host/mac/voice_io.m | 系统网络、编码器、随机数和密码库适配 |
 | scripts/build.sh | 生成独立应用，标识为 app.sakitype.dictation |

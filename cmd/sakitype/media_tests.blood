@@ -33,7 +33,7 @@ test "音量中途松键和连续听写保持最初音量，手动调整优先" 
 }
 
 test "收音结束仅安排一次恢复，重复清理不会延后或再次写入" {
-    provide { host.Desktop } {
+    provide { host.Audio, host.Desktop } {
         let m = Media {}
         assert m.lower(5,0.75,20,0)
         m.expected = m.value(120)

@@ -1,0 +1,23 @@
+namespace core
+
+test "预录音单独存在时不上传，首个新样本到达后才带上前缀" {
+    assert upload_count(0,3840) == 0
+    assert upload_count(3840,3840) == 0
+    assert upload_count(3841,3840) == 3841
+}
+
+test "收尾至少需要五十毫秒新样本" {
+    assert !has_speech_samples(4639,3840)
+    assert has_speech_samples(4640,3840)
+    assert has_speech_samples(800,0)
+}
+
+test "仅错误码四至六保留含新样本的录音供重试" {
+    assert !can_retry(3,900,0)
+    assert !can_retry(4,900,900)
+    assert can_retry(4,901,900)
+    assert can_retry(5,901,900)
+    assert can_retry(6,901,900)
+    assert !can_retry(7,901,900)
+    assert RETRY_WINDOW_NS == 600_000_000_000
+}

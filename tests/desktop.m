@@ -65,7 +65,7 @@ int main(void) {
 
         float info[5]={0};
         uint8_t buf[1024];
-        hudMode=1;
+        hud.mode=1;
         setCaption(@"你好");
         assert(cloud_hud(info,5,buf,sizeof(buf))==6 && info[3]==1);
         assert(cloud_hud(info,5,buf,sizeof(buf))==6 && info[3]==0);
@@ -75,8 +75,8 @@ int main(void) {
         NSString *suite=NSUUID.UUID.UUIDString;
         prefs=[[NSUserDefaults alloc] initWithSuiteName:suite];
         loadPreferences();
-        assert(audioDots && ![prefs boolForKey:@"livePreview"]);
-        assert(cloud_setting(4)==20);
+        assert(hud.audioDots && ![prefs boolForKey:@"livePreview"]);
+        assert(cloud_media_percent()==20);
         controller.body=stack(YES,11);
         [controller mediaControls];
         NSStackView *mediaRow=(NSStackView *)controller.body.arrangedSubviews.lastObject;
@@ -88,12 +88,12 @@ int main(void) {
         for (NSNumber *value in @[@0,@100,@37]) {
             slider.integerValue=value.integerValue;
             [slider sendAction:slider.action to:slider.target];
-            assert(cloud_setting(4)==value.unsignedLongLongValue);
+            assert(cloud_media_percent()==value.unsignedLongLongValue);
             assert([controller.mediaValue.stringValue isEqual:[value.stringValue stringByAppendingString:@"%"]]);
         }
         prefs=[[NSUserDefaults alloc] initWithSuiteName:suite];
         loadPreferences();
-        assert(cloud_setting(4)==37);
+        assert(cloud_media_percent()==37);
         [controller permissionSection];
         assert([controller.body.arrangedSubviews[1] isKindOfClass:NSBox.class]);
         displayPermissions(YES,NO,NO);
@@ -123,10 +123,10 @@ int main(void) {
         target=0;
         const char *sample="听写。";
         cloud_display(1,(const uint8_t *)sample,strlen(sample));
-        assert([caption isEqual:[@"听写。" dataUsingEncoding:NSUTF8StringEncoding]]);
+        assert([hud.caption isEqual:[@"听写。" dataUsingEncoding:NSUTF8StringEncoding]]);
         cloud_display(3,(const uint8_t *)sample,strlen(sample));
         assert([controller.history.firstObject[@"text"] isEqual:@"听写"] && [controller.lastResult isEqual:@"听写"]);
-        hudMode=1;
+        hud.mode=1;
         controller.page=1;
         [controller refresh];
         NSStackView *rowPreview=(NSStackView *)controller.body.arrangedSubviews[3];
@@ -134,7 +134,7 @@ int main(void) {
         assert([toggle.identifier isEqual:@"livePreview"] && toggle.state==NSControlStateValueOff);
         setCaption(@"隐藏的草稿");
         assert(cloud_hud(info,5,buf,sizeof(buf))==0 && info[4]==1 && info[3]==0);
-        hudMode=2;
+        hud.mode=2;
         assert(cloud_hud(info,5,buf,sizeof(buf))==0 && info[4]==1);
         [controller refresh];
         rowPreview=(NSStackView *)controller.body.arrangedSubviews[3];
@@ -144,11 +144,11 @@ int main(void) {
         [controller change:toggle];
         prefs=[[NSUserDefaults alloc] initWithSuiteName:suite];
         loadPreferences();
-        assert([prefs boolForKey:@"livePreview"] && !audioDots && !action);
+        assert([prefs boolForKey:@"livePreview"] && !hud.audioDots && !action);
         assert(cloud_hud(info,5,buf,sizeof(buf))==15 && info[4]==0);
         toggle.state=NSControlStateValueOff;
         [controller change:toggle];
-        assert(![prefs boolForKey:@"livePreview"] && audioDots && !action);
+        assert(![prefs boolForKey:@"livePreview"] && hud.audioDots && !action);
         showToast(@"错误提示");
         assert(cloud_hud(info,5,buf,sizeof(buf))==12 && info[4]==0 && info[0]==3);
         [prefs removePersistentDomainForName:suite];

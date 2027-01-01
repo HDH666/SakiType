@@ -1,0 +1,18 @@
+namespace core
+
+pub const PRE_ROLL_NS: u64 = 240_000_000
+pub const RETRY_WINDOW_NS: u64 = 600_000_000_000
+pub const MAX_TAKE_SAMPLES: u64 = 4_000_000
+
+// Never upload pre-roll alone. The 50 ms minimum applies at release only.
+pub fn upload_count(count: u64, prefix: u64) -> u64 {
+    if count > prefix { count } else { 0u64 }
+}
+
+pub fn has_speech_samples(count: u64, prefix: u64) -> bool {
+    count >= prefix + 800
+}
+
+pub fn can_retry(code: u64, count: u64, prefix: u64) -> bool {
+    code >= 4 && code <= 6 && count > prefix
+}
