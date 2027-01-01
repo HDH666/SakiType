@@ -1,6 +1,6 @@
 namespace sakitype
 
-fn loop_app() needs { ui.WindowHost, std.sys.Fs, host.Audio, host.Desktop, host.CloudIO } {
+fn loop_app() needs { ui.WindowHost, std.sys.Fs, host.Audio, host.Desktop, host.CloudIO, host.UpdateIO } {
     let buf: [u8; 4096] = [0; 4096]
     let n = host.Desktop.resources(mut buf)
     let hud = core.CloudHud.open(buf[0..n])
@@ -13,6 +13,7 @@ fn loop_app() needs { ui.WindowHost, std.sys.Fs, host.Audio, host.Desktop, host.
     let shortcut = core.Shortcut.new()
     let hk: u64 = 0
     let retry_keys_at: u64 = 0
+    let next_update: u64 = 0
     let words: [u64; 4] = [0; 4]
     let text: [u8; 262144] = [0; 262144]
     loop {
@@ -21,6 +22,8 @@ fn loop_app() needs { ui.WindowHost, std.sys.Fs, host.Audio, host.Desktop, host.
         if action == 9 { break }
         let now = host.Desktop.now()/1000000
         t.media.tick(now)
+        let idle = update_idle(action,setup.socket,t.client.socket,t.retry_until,t.media.duration)
+        if poll_update(now,idle,mut next_update) { break }
         if action >= 20 && action <= 22 {
             begin_client(mut setup,action,0,now) catch { _ => {
                 setup.close()

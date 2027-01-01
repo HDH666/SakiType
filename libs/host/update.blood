@@ -1,0 +1,13 @@
+namespace host
+
+pub extern service UpdateIO {
+    fn requested() -> u64 = "saki_mac_update_requested"
+    fn last_check() -> u64 = "saki_mac_update_last"
+    fn check() = "saki_mac_update_check"
+    fn state() -> u64 = "saki_mac_update_state"
+    fn versions(mut local: [u8], mut remote: [u8]) = "saki_mac_update_versions"
+    fn confirm() -> u64 = "saki_mac_update_confirm"
+    fn download() = "saki_mac_update_download"
+    fn finish(result: u64) = "saki_mac_update_finish"
+    fn install() -> u64 = "saki_mac_update_install"
+}

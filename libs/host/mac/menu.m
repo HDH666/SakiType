@@ -6,7 +6,7 @@
     NSArray *names = @[tr(@"设置…",@"Settings…"),tr(@"历史记录",@"History"),
         tr(@"重试上次听写",@"Retry last dictation"),tr(@"丢弃录音",@"Discard recording"),tr(@"退出 SakiType",@"Quit SakiType")];
     for (NSUInteger i=0;i<names.count;i++) {
-        if (i==4) [menu addItem:NSMenuItem.separatorItem];
+        if (i==4) { [menu addItem:NSMenuItem.separatorItem]; [self addUpdateItem:menu]; }
         NSMenuItem *mi = [menu addItemWithTitle:names[i] action:i<2 ? @selector(show:) : @selector(command:) keyEquivalent:i==4 ? @"q" : @""];
         mi.target = self;
         mi.tag = ((NSInteger[]){0,2,1,2,9})[i];

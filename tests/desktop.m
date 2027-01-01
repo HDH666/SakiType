@@ -1,6 +1,7 @@
 // Isolated AppKit state. No app defaults, clipboard, hotkey or audio session.
 #import "../libs/host/mac/app.m"
 #include <assert.h>
+void testUpdateMenu(CloudController *owner);
 
 // macOS may put a second gray tile behind translucent small icons.
 static void checkApplicationIcon(void) {
@@ -34,6 +35,7 @@ int main(void) {
         updateDictationLabel(button,NO);
         assert(button.image==icon && [button.accessibilityLabel isEqual:@"SakiType"]);
         controller=[CloudController new];
+        testUpdateMenu(controller);
         controller.window=[[NSWindow alloc] initWithContentRect:NSMakeRect(-3000,-3000,512,610)
             styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable
             backing:NSBackingStoreBuffered defer:NO];

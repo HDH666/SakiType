@@ -1,6 +1,6 @@
 namespace sakitype
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, std.sys.SystemFs, host.Audio, host.Desktop, host.CloudIO } { loop_app() }
+    provide { ui.WindowHost, std.sys.SystemFs, host.Audio, host.Desktop, host.CloudIO, host.UpdateIO } { loop_app() }
     0
 }

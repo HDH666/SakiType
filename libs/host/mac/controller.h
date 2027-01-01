@@ -67,6 +67,11 @@ void addRow(NSStackView *container, NSString *title, NSView *control);
 - (void)buildHistory;
 @end
 
+@interface CloudController (Updates)
+- (void)addUpdateItem:(NSMenu *)menu;
+- (void)checkUpdate:(id)sender;
+@end
+
 @interface CloudController (Menu)
 - (void)menu;
 - (void)copyDraft:(id)sender;

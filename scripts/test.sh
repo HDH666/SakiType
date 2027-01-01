@@ -14,7 +14,7 @@ clang -Wall -Wextra -Werror tests/access.c -o .build/access-tests
 .build/access-tests
 clang -Wall -Wextra -Werror -fobjc-arc tests/voice_config.m -framework Foundation -o .build/voice-config-tests
 .build/voice-config-tests
-clang -Wall -Wextra -Werror -fobjc-arc -Ilibs/host/mac tests/desktop.m libs/host/mac/{audio,hotkey,paste,menu,permissions}.m libs/host/mac/settings/*.m \
+clang -Wall -Wextra -Werror -fobjc-arc -Ilibs/host/mac tests/desktop.m tests/update.m libs/host/mac/{audio,hotkey,paste,menu,permissions,update_install}.m libs/host/mac/settings/*.m \
     -framework AppKit -framework AVFoundation -framework CoreAudio -framework AudioToolbox \
     -framework IOKit -framework UniformTypeIdentifiers -framework Carbon -framework ApplicationServices -o .build/desktop-tests
 .build/desktop-tests
@@ -30,7 +30,7 @@ for key in CFBundleName CFBundleDisplayName CFBundleExecutable; do
 done
 test "$(plutil -extract CFBundleIconFile raw "$app/Info.plist")" = SakiType.icns
 cmp resources/SakiType.icns "$app/Resources/SakiType.icns"
-for resource in shaders/hud.metal pkg/ui/mac/{ui_types,shaders}.metal.inc LICENSE THIRD_PARTY_NOTICES.md \
+for resource in resources/ci-signing.sha1 shaders/hud.metal pkg/ui/mac/{ui_types,shaders}.metal.inc LICENSE THIRD_PARTY_NOTICES.md \
     libs/host/vendor/OpenSSL-LICENSE libs/cloud_asr/VoiceBuddy-LICENSE; do
     cmp "$resource" "$app/Resources/${resource##*/}"
 done

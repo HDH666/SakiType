@@ -1,0 +1,31 @@
+namespace sakitype
+
+test "更新只识别稳定版并逐段比较，避免字符串排序和降级" {
+    assert release_number(b"0.1.10") > release_number(b"0.1.9")
+    assert release_number(b"0.10") > release_number(b"0.9.999")
+    assert release_number(b"1.0") == release_number(b"1.0.0")
+    assert release_number(b"0.1.1") < release_number(b"0.1.2")
+    assert release_number(b"") == 0
+    assert release_number(b"1.0-beta") == 0
+    assert release_number(b"v1.0") == 0
+    assert release_number(b"1..0") == 0
+    assert release_number(b"1.0.0.1") == 0
+    assert release_number(b"1.0001.0") == 0
+    assert release_number(b"1000000.0") == 0
+}
+
+test "每日更新间隔和时钟回拨" {
+    assert update_due(1234,0)
+    assert !update_due(86499,100)
+    assert update_due(86500,100)
+    assert update_due(10,100)
+}
+
+test "菜单事件、配置、听写、重试或恢复音量期间推迟更新" {
+    assert update_idle(0,0,0,0,0)
+    assert !update_idle(1,0,0,0,0)
+    assert !update_idle(0,5,0,0,0)
+    assert !update_idle(0,0,5,0,0)
+    assert !update_idle(0,0,0,99,0)
+    assert !update_idle(0,0,0,0,80)
+}

@@ -49,6 +49,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.value }}
         run: |
           bash scripts/package-release.sh "v$VERSION"
+          bash scripts/test-update.sh
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             cp "docs/releases/$VERSION.md" "artifacts/$VERSION/notes.md"
           fi

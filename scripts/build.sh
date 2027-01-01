@@ -30,7 +30,7 @@ mkdir -p "$app/Contents/MacOS" "$res"
 cp .build/SakiType "$app/Contents/MacOS/SakiType"
 cp resources/Info.plist "$app/Contents/"
 cp resources/SakiType.icns shaders/hud.metal pkg/ui/mac/{ui_types,shaders}.metal.inc "$res/"
-cp LICENSE THIRD_PARTY_NOTICES.md libs/host/vendor/OpenSSL-LICENSE "$res/"
+cp resources/ci-signing.sha1 LICENSE THIRD_PARTY_NOTICES.md libs/host/vendor/OpenSSL-LICENSE "$res/"
 cp libs/cloud_asr/VoiceBuddy-LICENSE "$res/"
 plutil -lint "$app/Contents/Info.plist"
 if [[ -n "$identity" ]]; then

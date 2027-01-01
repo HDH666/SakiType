@@ -65,3 +65,11 @@ BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 check
 GitHub 环境 ci-signing 仅允许 main 分支和 v* 标签。SAKITYPE_CI_P12 保存专用 PKCS#12 的 Base64，SAKITYPE_CI_PASSWORD 保存导出密码。resources/ci-signing.sha1 记录公开证书指纹。更换证书会改变应用身份。本地打包保留已配置的开发签名，未配置时使用临时签名。
 
 SakiType 0.1 构建 27 由 [GitHub Actions](https://github.com/HDH666/SakiType/actions/runs/53067303874) 从提交 `e1ded3d` 手动构建。复现安装包请使用 `v0.1` 标签。如果本地仍保留构建 26 的旧标签，可用 `git fetch public +refs/tags/v0.1:refs/tags/v0.1` 单独更新该标签。
+
+## 应用更新验收
+
+构建 38 起通过 GitHub 的 [latest release 接口](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) 检查正式版。新发布使用递增的 CFBundleShortVersionString 和同名 v 标签，保留 SakiType-版本-arm64.dmg、固定证书与公开可读的资产摘要。仅增加构建号不会触发更新。准备新标签时同步更新 docs/releases 下的同版本说明和首页链接。正式版放在 /Applications 或 ~/Applications 下，保持文件名 SakiType.app。
+
+执行 bash scripts/test.sh，然后用对应标签运行 bash scripts/package-release.sh。CI 签名包再运行 bash scripts/test-update.sh。该检查在临时目录验证摘要、签名、版本、资源篡改拒绝及双向交换，用回调模拟启动成功与失败。普通离线套件不请求 GitHub。测试版若未使用维护者证书，仅能手动升级。
+
+手工验收在菜单栏点「检查更新…」。同版应显示已是最新版。较新正式版可选「稍后」或「更新并重启」。听写、连接验证、重试录音或音量恢复中推迟提示和安装。失败时从发布页手动更新，禁止自动降级签名。
