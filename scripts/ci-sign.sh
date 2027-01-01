@@ -7,6 +7,9 @@ umask 077
 dir=$(mktemp -d "$RUNNER_TEMP/hex-sign.XXXXXX")
 kc="$dir/sign.keychain-db"
 cleanup() {
+    if [[ -s "$dir/leaf.cer" ]]; then
+        sudo security remove-trusted-cert -d "$dir/leaf.cer" || true
+    fi
     security delete-keychain "$kc" >/dev/null 2>&1 || true
     rm -rf "$dir"
 }
@@ -22,4 +25,10 @@ unset HEX_CLOUD_CI_PASSWORD
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$kc" >/dev/null
 fingerprint=$(cat resources/ci-signing.sha1)
 [[ "$fingerprint" =~ ^[A-F0-9]{40}$ ]]
+# Only the disposable hosted runner trusts the pinned certificate for code signing.
+security list-keychains -d user -s "$kc" "$HOME/Library/Keychains/login.keychain-db"
+security find-certificate -c 'Hex Cloud CI Signing' -p "$kc" | openssl x509 -outform DER > "$dir/leaf.cer"
+[[ "$(shasum -a 1 "$dir/leaf.cer" | awk '{print toupper($1)}')" == "$fingerprint" ]]
+sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$dir/leaf.cer"
+security find-identity -v -p codesigning "$kc"
 codesign --force --keychain "$kc" --sign "$fingerprint" --timestamp=none ".build/test/Hex Cloud.app"
