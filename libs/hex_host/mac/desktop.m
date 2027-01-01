@@ -424,7 +424,7 @@ static CloudController *controller;
 }
 @end
 
-static NSImage *dictationIcon(BOOL active) {
+static NSImage *dictationIcon(void) {
     NSImage *image=[NSImage imageWithSize:NSMakeSize(20,18) flipped:NO drawingHandler:^BOOL(NSRect rect) {
         (void)rect;
         // A speech bubble with an open tail and five rounded waveform bars.
@@ -442,10 +442,8 @@ static NSImage *dictationIcon(BOOL active) {
         [bubble closePath];
         bubble.lineWidth=1.5;
         bubble.lineJoinStyle=NSLineJoinStyleRound;
-        [(active ? NSColor.systemRedColor : NSColor.blackColor) set];
+        [NSColor.blackColor set];
         [bubble stroke];
-        if (active) [bubble fill];
-        [(active ? NSColor.whiteColor : NSColor.blackColor) setFill];
         const CGFloat heights[]={2.5,5.5,8,4.5,2.5};
         for (int i=0;i<5;i++) {
             NSRect bar=NSMakeRect(3.75+i*2.75,10.25-heights[i]/2,1.5,heights[i]);
@@ -453,13 +451,12 @@ static NSImage *dictationIcon(BOOL active) {
         }
         return YES;
     }];
-    image.template=!active;
-    image.accessibilityDescription=active ? tr(@"SakiType 正在录音",@"SakiType recording") : @"SakiType";
+    image.template=YES;
     return image;
 }
 
-static void setIcon(BOOL active) {
-    item.button.image=dictationIcon(active);
+static void updateDictationLabel(NSButton *button, BOOL active) {
+    button.accessibilityLabel=active ? tr(@"SakiType 正在录音",@"SakiType recording") : @"SakiType";
 }
 
 void cloud_init(void) {
@@ -475,7 +472,8 @@ void cloud_init(void) {
         fprintf(stderr,"[SakiType] build=%s\n", [[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleVersion"] UTF8String]);
         controller=[CloudController new];
         item=[NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
-        setIcon(NO);
+        item.button.image=dictationIcon();
+        updateDictationLabel(item.button,NO);
         [controller menu];
         window=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,512,610)
             styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable
@@ -634,7 +632,7 @@ void cloud_display(uint64_t code,const uint8_t *text,uint64_t cap) {
         if (hadDraft || failedDraft.length) [controller menu];
         running=(code==10 || code==11);
         recovery(code>=4 && code<=6);
-        setIcon(running);
+        updateDictationLabel(item.button,running);
         hideTime=0;
         if (code==11 && hudMode!=1 && hudMode!=2) {
             hudGeneration++;

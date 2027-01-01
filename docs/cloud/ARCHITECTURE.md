@@ -118,7 +118,7 @@ HC-18 取代 HC-17 的临时签名策略。GitHub 的 ci-signing 环境仅允许
 
 ## D15　HC-19 应用更名
 
-SakiType.app 的可执行文件、应用图标和发布附件统一使用 SakiType。浮窗由 Blood 和 AppKit 按相同标题关联。菜单栏使用声波对话气泡，待机时随系统着色，录音时为红色实心。保留 app.hexcloud.dictation、原签名身份和 Application Support/Hex Cloud 路径，避免迁移配置或拆分偏好域。新旧应用共享数据，应先退出旧版再启动新版。回退时退出新版并重新打开旧版。历史发布附件不改名。
+SakiType.app 的可执行文件、应用图标和发布附件统一使用 SakiType。浮窗由 Blood 和 AppKit 按相同标题关联。菜单栏启动时设置一次声波气泡模板图标，颜色跟随系统。听写状态变化只更新按钮的辅助功能标签。保留 app.hexcloud.dictation、原签名身份和 Application Support/Hex Cloud 路径，避免迁移配置或拆分偏好域。新旧应用共享数据，应先退出旧版再启动新版。回退时退出新版并重新打开旧版。历史发布附件不改名。
 
 ## D16　HC-20 本地正则
 

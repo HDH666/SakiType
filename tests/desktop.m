@@ -5,10 +5,15 @@
 int main(void) {
     @autoreleasepool {
         [NSApplication sharedApplication];
-        NSImage *idle=dictationIcon(NO), *recording=dictationIcon(YES);
-        assert(idle.isTemplate && !recording.isTemplate);
-        assert(NSEqualSizes(idle.size,recording.size) && idle.size.height<=18);
-        assert(idle.TIFFRepresentation.length && recording.TIFFRepresentation.length);
+        NSButton *button=[NSButton new];
+        button.image=dictationIcon();
+        NSImage *icon=button.image;
+        assert(icon.isTemplate && icon.size.height<=18 && icon.TIFFRepresentation.length);
+        updateDictationLabel(button,YES);
+        assert(button.image==icon && button.image.isTemplate && !button.contentTintColor);
+        assert(button.accessibilityLabel.length>@"SakiType".length);
+        updateDictationLabel(button,NO);
+        assert(button.image==icon && [button.accessibilityLabel isEqual:@"SakiType"]);
         controller=[CloudController new];
         window=[[NSWindow alloc] initWithContentRect:NSMakeRect(-3000,-3000,512,610)
             styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable
