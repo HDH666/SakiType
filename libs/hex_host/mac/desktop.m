@@ -424,12 +424,42 @@ static CloudController *controller;
 }
 @end
 
+static NSImage *dictationIcon(BOOL active) {
+    NSImage *image=[NSImage imageWithSize:NSMakeSize(20,18) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        (void)rect;
+        // A speech bubble with an open tail and five rounded waveform bars.
+        NSBezierPath *bubble=[NSBezierPath bezierPath];
+        [bubble moveToPoint:NSMakePoint(5,4)];
+        [bubble curveToPoint:NSMakePoint(1,8) controlPoint1:NSMakePoint(2.5,4) controlPoint2:NSMakePoint(1,5.5)];
+        [bubble lineToPoint:NSMakePoint(1,12.5)];
+        [bubble curveToPoint:NSMakePoint(5,16.5) controlPoint1:NSMakePoint(1,15) controlPoint2:NSMakePoint(2.5,16.5)];
+        [bubble lineToPoint:NSMakePoint(15,16.5)];
+        [bubble curveToPoint:NSMakePoint(19,12.5) controlPoint1:NSMakePoint(17.5,16.5) controlPoint2:NSMakePoint(19,15)];
+        [bubble lineToPoint:NSMakePoint(19,8)];
+        [bubble curveToPoint:NSMakePoint(15,4) controlPoint1:NSMakePoint(19,5.5) controlPoint2:NSMakePoint(17.5,4)];
+        [bubble lineToPoint:NSMakePoint(9,4)];
+        [bubble lineToPoint:NSMakePoint(5,1)];
+        [bubble closePath];
+        bubble.lineWidth=1.5;
+        bubble.lineJoinStyle=NSLineJoinStyleRound;
+        [(active ? NSColor.systemRedColor : NSColor.blackColor) set];
+        [bubble stroke];
+        if (active) [bubble fill];
+        [(active ? NSColor.whiteColor : NSColor.blackColor) setFill];
+        const CGFloat heights[]={2.5,5.5,8,4.5,2.5};
+        for (int i=0;i<5;i++) {
+            NSRect bar=NSMakeRect(3.75+i*2.75,10.25-heights[i]/2,1.5,heights[i]);
+            [[NSBezierPath bezierPathWithRoundedRect:bar xRadius:0.75 yRadius:0.75] fill];
+        }
+        return YES;
+    }];
+    image.template=!active;
+    image.accessibilityDescription=active ? tr(@"SakiType 正在录音",@"SakiType recording") : @"SakiType";
+    return image;
+}
+
 static void setIcon(BOOL active) {
-    NSString *symbol=active ? @"waveform" : @"headphones";
-    NSImage *img=[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:@"SakiType"];
-    item.button.image=[img imageWithSymbolConfiguration:
-        [NSImageSymbolConfiguration configurationWithPointSize:15 weight:NSFontWeightMedium]];
-    item.button.contentTintColor=active ? NSColor.systemRedColor : nil;
+    item.button.image=dictationIcon(active);
 }
 
 void cloud_init(void) {

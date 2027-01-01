@@ -5,6 +5,10 @@
 int main(void) {
     @autoreleasepool {
         [NSApplication sharedApplication];
+        NSImage *idle=dictationIcon(NO), *recording=dictationIcon(YES);
+        assert(idle.isTemplate && !recording.isTemplate);
+        assert(NSEqualSizes(idle.size,recording.size) && idle.size.height<=18);
+        assert(idle.TIFFRepresentation.length && recording.TIFFRepresentation.length);
         controller=[CloudController new];
         window=[[NSWindow alloc] initWithContentRect:NSMakeRect(-3000,-3000,512,610)
             styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable
