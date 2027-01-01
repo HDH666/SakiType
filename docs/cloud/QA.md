@@ -222,3 +222,5 @@ HC-23 构建 32 将系统权限与音量滑块分组。原生回归覆盖已授�
 HC-24 R1　统一应用入口、库、原生符号和浮窗资源命名。bash scripts/test.sh 原生检查、构建签名与离线检查通过。Blood ok listed=0 picked=78 executed=42 passed=78 failed=0 skipped=0 refused=0 cached=36。未实测真实听写。
 
 HC-24 R2　将识别客户端和网络接口迁入独立模块。bash scripts/test.sh 原生检查、构建签名与离线检查通过。Blood ok listed=0 picked=78 executed=41 passed=78 failed=0 skipped=0 refused=0 cached=37。未实测真实听写。
+
+HC-24 R3　拆分菜单及设置页面并由控制器持有控件。bash scripts/test.sh 原生检查、构建签名与离线检查通过。Blood ok listed=0 picked=78 executed=66 passed=78 failed=0 skipped=0 refused=0 cached=12。未实测真实听写。

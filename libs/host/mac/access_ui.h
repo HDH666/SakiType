@@ -1,10 +1,6 @@
 // Called on the AppKit thread. Never request a second permission while the first
 // is outstanding, and never continuously reopen a denied prompt.
-static NSTextField *shortcutHint, *tapStatus;
 static NSString *listenerStatus;
-static NSButton *accessButtons[Accessibility];
-static NSTextField *accessStatus[Accessibility];
-static NSButton *inputHelp;
 static bool strippedKeys, inputWarned;
 static BOOL asked[Accessibility+1], listening, secure;
 static double nextProbe;
@@ -19,8 +15,8 @@ static void showShortcut(void) {
     NSString *fmt=[prefs boolForKey:@"toggle"] ? tr(@"按 %@ 开始听写，再按一次结束",@"Tap %@ to start, tap again to stop") :
         tr(@"按住 %@ 说话，松开上屏",@"Hold %@ to dictate, release to paste");
     NSString *hint=[NSString stringWithFormat:fmt,key];
-    shortcutHint.stringValue=hint;
-    item.button.toolTip=[NSString stringWithFormat:@"%@ · %@",hint,listenerStatus ?: @""];
+    controller.shortcutHint.stringValue=hint;
+    controller.item.button.toolTip=[NSString stringWithFormat:@"%@ · %@",hint,listenerStatus ?: @""];
 }
 
 static void requestPermission(enum CloudPermission permission, BOOL manual) {
@@ -45,10 +41,10 @@ static void requestPermission(enum CloudPermission permission, BOOL manual) {
 static void displayPermissions(BOOL mic, BOOL ax, BOOL offer) {
     BOOL granted[]={mic,ax};
     for (int i=0;i<Accessibility;i++) {
-        accessButtons[i].hidden=granted[i];
-        accessStatus[i].hidden=!granted[i];
+        controller->_accessButtons[i].hidden=granted[i];
+        controller->_accessStatus[i].hidden=!granted[i];
     }
-    inputHelp.hidden=!offer;
+    controller.inputHelp.hidden=!offer;
 }
 
 static void checkAccess(BOOL automatic) {
@@ -77,8 +73,8 @@ static void checkAccess(BOOL automatic) {
             offer ? tr(@"需要输入监控",@"Input Monitoring needed") :
             !ax ? tr(@"等待系统授权",@"Permission needed") :
             tr(@"监听未就绪",@"Not listening");
-        tapStatus.stringValue=listenerStatus;
-        tapStatus.textColor=listening && !secure ? NSColor.systemGreenColor : NSColor.secondaryLabelColor;
+        controller.tapStatus.stringValue=listenerStatus;
+        controller.tapStatus.textColor=listening && !secure ? NSColor.systemGreenColor : NSColor.secondaryLabelColor;
         showShortcut();
     }
     if (automatic) {

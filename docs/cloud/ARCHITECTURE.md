@@ -75,7 +75,7 @@ HC-02 沿用 Voice Buddy 的文件格式。应用在自己的 Application Suppor
 
 ### 现状与目标
 
-本地构建 16 已用 Blood 实现云端协议、音频重采样、快捷键状态机和浮窗动画。平台调用集中在 [Desktop 与 CloudIO](../../libs/host/desktop.blood)，但 [desktop.m](../../libs/host/mac/desktop.m) 仍同时处理 AppKit 界面、偏好、历史、提示和文字交付。移植成本主要在这些职责的耦合。
+平台调用按 [桌面](../../libs/host/desktop.blood) 和 [网络](../../libs/host/network.blood) 划分。[应用宿主](../../libs/host/mac/app.m) 负责启动和事件交付，[设置](../../libs/host/mac/settings/) 和 [菜单](../../libs/host/mac/menu.m) 使用同一个控制器管理控件生命周期。
 
 参考 Blood Hex 基线 69d0e77 的[宿主接口](https://github.com/anomalyco/hex/blob/69d0e77/libs/host/host.blood)、[平台链接](https://github.com/anomalyco/hex/blob/69d0e77/libs/host/package.blood)和[设置视图](https://github.com/anomalyco/hex/blob/69d0e77/src/settings/view.blood)。沿用职责划分，按云听写需求选择接口。以下名称和目录是拟议设计。
 

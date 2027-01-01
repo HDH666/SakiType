@@ -5,7 +5,7 @@
 ## 开始前
 
 1. 查看 git status -sb 和 git diff --stat。保留其他人的未提交改动。以 PLAN.md 当前里程碑为起点，指出本次需求编号、影响模块和验收方法。
-2. 先找现有实现。听写从 cmd/sakitype/main.blood 和 libs/host/desktop.blood 开始。设置、菜单和历史在 libs/host/mac/desktop.m。浮窗使用 src/hud、src/hud/dot_scope.blood 和 shaders/hud.metal。
+2. 先找现有实现。听写从 cmd/sakitype/main.blood 和 libs/host/desktop.blood 开始。设置与历史在 libs/host/mac/settings，菜单在 libs/host/mac/menu.m。浮窗使用 src/hud、src/hud/dot_scope.blood 和 shaders/hud.metal。
 3. 新需求写入 PRD，跨模块改动先在架构文档说明依赖、失败路径和回退方式。区分用户要求、建议默认值和待实测事实。小修复补回归用例即可。
 
 ## 修改边界

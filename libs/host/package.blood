@@ -6,7 +6,7 @@ Package {
         links: [
             Link {
                 target: "macos"
-                c_sources: ["mac/voice_io.m", "mac/audio.m", "mac/media.m", "mac/hotkey.m", "mac/paste.m", "mac/desktop.m", "mac/hud_glass.m"]
+                c_sources: ["mac/voice_io.m", "mac/audio.m", "mac/media.m", "mac/hotkey.m", "mac/paste.m", "mac/app.m", "mac/settings/components.m", "mac/settings/general.m", "mac/settings/output.m", "mac/settings/history.m", "mac/menu.m", "mac/permissions.m", "mac/settings/window.m", "mac/hud_glass.m"]
                 include_dirs: ["mac", "vendor/include"]
                 c_flags: ["-fobjc-arc", "-O3", "-Wall", "-Wextra", "-Werror"]
                 libs: ["crypto"]

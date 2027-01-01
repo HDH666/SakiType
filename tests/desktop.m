@@ -1,5 +1,5 @@
 // Isolated AppKit state. No app defaults, clipboard, hotkey or audio session.
-#import "../libs/host/mac/desktop.m"
+#import "../libs/host/mac/app.m"
 #include <assert.h>
 
 // macOS may put a second gray tile behind translucent small icons.
@@ -34,34 +34,34 @@ int main(void) {
         updateDictationLabel(button,NO);
         assert(button.image==icon && [button.accessibilityLabel isEqual:@"SakiType"]);
         controller=[CloudController new];
-        window=[[NSWindow alloc] initWithContentRect:NSMakeRect(-3000,-3000,512,610)
+        controller.window=[[NSWindow alloc] initWithContentRect:NSMakeRect(-3000,-3000,512,610)
             styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable
             backing:NSBackingStoreBuffered defer:NO];
-        window.releasedWhenClosed=NO;
-        window.delegate=controller;
+        controller.window.releasedWhenClosed=NO;
+        controller.window.delegate=controller;
         NSMutableArray *rows=[NSMutableArray array];
         for (int i=0;i<100;i++) [rows addObject:@{@"text":[NSString stringWithFormat:@"记录%02d",i]}];
-        history=rows;
-        page=2;
+        controller.history=rows;
+        controller.page=2;
         [controller refresh];
-        [window layoutIfNeeded];
-        assert(entries.numberOfRows==100);
-        assert([entries viewAtColumn:0 row:99 makeIfNecessary:NO]==nil);
-        search.stringValue=@"记录78";
+        [controller.window layoutIfNeeded];
+        assert(controller.entries.numberOfRows==100);
+        assert([controller.entries viewAtColumn:0 row:99 makeIfNecessary:NO]==nil);
+        controller.search.stringValue=@"记录78";
         [controller list];
-        assert(entries.numberOfRows==1);
-        NSStackView *row=(NSStackView *)[entries viewAtColumn:0 row:0 makeIfNecessary:YES];
+        assert(controller.entries.numberOfRows==1);
+        NSStackView *row=(NSStackView *)[controller.entries viewAtColumn:0 row:0 makeIfNecessary:YES];
         assert([row.arrangedSubviews[1].toolTip isEqual:@"记录78"]);
         NSButton *del=(NSButton *)row.arrangedSubviews[2];
         assert(del.tag==78);
         [controller remove:del];
-        assert(matches.count==0 && entries.numberOfRows==1);
-        assert([history[78][@"text"] isEqual:@"记录79"]);
-        [window close];
-        assert(!entries && !search && !body && !matches);
+        assert(controller.matches.count==0 && controller.entries.numberOfRows==1);
+        assert([controller.history[78][@"text"] isEqual:@"记录79"]);
+        [controller.window close];
+        assert(!controller.entries && !controller.search && !controller.body && !controller.matches);
         [controller refresh];
-        assert(entries.numberOfRows==99);
-        [window close];
+        assert(controller.entries.numberOfRows==99);
+        [controller.window close];
 
         float info[5]={0};
         uint8_t buf[1024];
@@ -77,33 +77,33 @@ int main(void) {
         loadPreferences();
         assert(audioDots && ![prefs boolForKey:@"livePreview"]);
         assert(cloud_setting(4)==20);
-        body=stack(YES,11);
+        controller.body=stack(YES,11);
         [controller mediaControls];
-        NSStackView *mediaRow=(NSStackView *)body.arrangedSubviews.lastObject;
+        NSStackView *mediaRow=(NSStackView *)controller.body.arrangedSubviews.lastObject;
         NSStackView *controls=(NSStackView *)mediaRow.arrangedSubviews.lastObject;
         assert(controls.arrangedSubviews.count==2);
         NSSlider *slider=(NSSlider *)controls.arrangedSubviews.firstObject;
         assert(slider.minValue==0 && slider.maxValue==100 && slider.integerValue==20);
-        assert([mediaValue.stringValue isEqual:@"20%"]);
+        assert([controller.mediaValue.stringValue isEqual:@"20%"]);
         for (NSNumber *value in @[@0,@100,@37]) {
             slider.integerValue=value.integerValue;
             [slider sendAction:slider.action to:slider.target];
             assert(cloud_setting(4)==value.unsignedLongLongValue);
-            assert([mediaValue.stringValue isEqual:[value.stringValue stringByAppendingString:@"%"]]);
+            assert([controller.mediaValue.stringValue isEqual:[value.stringValue stringByAppendingString:@"%"]]);
         }
         prefs=[[NSUserDefaults alloc] initWithSuiteName:suite];
         loadPreferences();
         assert(cloud_setting(4)==37);
         [controller permissionSection];
-        assert([body.arrangedSubviews[1] isKindOfClass:NSBox.class]);
+        assert([controller.body.arrangedSubviews[1] isKindOfClass:NSBox.class]);
         displayPermissions(YES,NO,NO);
-        assert(accessButtons[0].hidden && !accessStatus[0].hidden);
-        assert(!accessButtons[1].hidden && accessStatus[1].hidden && inputHelp.hidden);
+        assert(controller->_accessButtons[0].hidden && !controller->_accessStatus[0].hidden);
+        assert(!controller->_accessButtons[1].hidden && controller->_accessStatus[1].hidden && controller.inputHelp.hidden);
         displayPermissions(YES,YES,YES);
-        assert(accessButtons[1].hidden && !accessStatus[1].hidden && !inputHelp.hidden);
+        assert(controller->_accessButtons[1].hidden && !controller->_accessStatus[1].hidden && !controller.inputHelp.hidden);
         displayPermissions(NO,NO,NO);
-        assert(!accessButtons[0].hidden && !accessButtons[1].hidden && inputHelp.hidden);
-        assert(accessButtons[0].tag==Microphone && accessButtons[1].tag==Accessibility);
+        assert(!controller->_accessButtons[0].hidden && !controller->_accessButtons[1].hidden && controller.inputHelp.hidden);
+        assert(controller->_accessButtons[0].tag==Microphone && controller->_accessButtons[1].tag==Accessibility);
         assert([formatOutput(@"  第一句。第二句。 \n") isEqual:@"第一句。第二句"]);
         assert([formatOutput(@"问号？") isEqual:@"问号？"]);
         assert([formatOutput(@"Hello.") isEqual:@"Hello."]);
@@ -125,11 +125,11 @@ int main(void) {
         cloud_display(1,(const uint8_t *)sample,strlen(sample));
         assert([caption isEqual:[@"听写。" dataUsingEncoding:NSUTF8StringEncoding]]);
         cloud_display(3,(const uint8_t *)sample,strlen(sample));
-        assert([history.firstObject[@"text"] isEqual:@"听写"] && [lastResult isEqual:@"听写"]);
+        assert([controller.history.firstObject[@"text"] isEqual:@"听写"] && [controller.lastResult isEqual:@"听写"]);
         hudMode=1;
-        page=1;
+        controller.page=1;
         [controller refresh];
-        NSStackView *rowPreview=(NSStackView *)body.arrangedSubviews[3];
+        NSStackView *rowPreview=(NSStackView *)controller.body.arrangedSubviews[3];
         NSSwitch *toggle=(NSSwitch *)rowPreview.arrangedSubviews.lastObject;
         assert([toggle.identifier isEqual:@"livePreview"] && toggle.state==NSControlStateValueOff);
         setCaption(@"隐藏的草稿");
@@ -137,7 +137,7 @@ int main(void) {
         hudMode=2;
         assert(cloud_hud(info,5,buf,sizeof(buf))==0 && info[4]==1);
         [controller refresh];
-        rowPreview=(NSStackView *)body.arrangedSubviews[3];
+        rowPreview=(NSStackView *)controller.body.arrangedSubviews[3];
         toggle=(NSSwitch *)rowPreview.arrangedSubviews.lastObject;
         assert(toggle.state==NSControlStateValueOff);
         toggle.state=NSControlStateValueOn;
@@ -152,7 +152,7 @@ int main(void) {
         showToast(@"错误提示");
         assert(cloud_hud(info,5,buf,sizeof(buf))==12 && info[4]==0 && info[0]==3);
         [prefs removePersistentDomainForName:suite];
-        [window close];
+        [controller.window close];
     }
     return 0;
 }

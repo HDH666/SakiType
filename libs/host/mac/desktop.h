@@ -6,7 +6,7 @@
 static NSUserDefaults *prefs;
 
 
-static NSString *tr(NSString *zh, NSString *en) {
+NSString *tr(NSString *zh, NSString *en) {
     NSInteger lang = [prefs integerForKey:@"language"];
     if (!lang) {
         NSString *s = NSLocale.preferredLanguages.firstObject;
