@@ -228,21 +228,21 @@ pub fn Palette.dark() -> Palette {
         chip_border: ui.Color.srgb(56u8, 61u8, 74u8, 0.82),
         divider: ui.Color.srgb(40u8, 44u8, 54u8, 0.90),
 
-        // Calm smoked capsule plate matching Hex `(17, 17, 20, 0.94)` with razor subtle rim
-        pill_fill: ui.Color.srgb(17u8, 17u8, 20u8, 0.94),
+        // Deep blue backing for systems without native glass
+        pill_fill: ui.Color.srgb(16u8, 52u8, 103u8, 0.96),
         pill_shadow: ui.Color.srgb(0u8, 0u8, 0u8, 0.54),
-        pill_rim: ui.Color.srgb(242u8, 247u8, 255u8, 0.16),
-        pill_rim_active: ui.Color.srgb(246u8, 242u8, 232u8, 0.24),
+        pill_rim: ui.Color.srgb(147u8, 213u8, 255u8, 0.32),
+        pill_rim_active: ui.Color.srgb(216u8, 245u8, 255u8, 0.50),
         pill_rim_error: ui.Color.srgb(255u8, 112u8, 96u8, 0.42),
 
         pure_pearl: ui.Color { r: 1.00, g: 0.996, b: 0.99, a: 1.0 },
         glacier_ice: ui.Color { r: 0.78, g: 0.90, b: 1.00, a: 1.0 },
 
-        // Warm pearl (recording), cool agent blue (processing), coral (error)
-        pearl_base: ui.Color.srgb(219u8, 212u8, 196u8, 1.0),
-        pearl_core: ui.Color.srgb(250u8, 245u8, 235u8, 1.0),
-        agent_base: ui.Color.srgb(178u8, 199u8, 230u8, 1.0),
-        agent_core: ui.Color.srgb(235u8, 242u8, 255u8, 1.0),
+        // Sky blue (recording), pale ice (processing), coral (error)
+        pearl_base: ui.Color.srgb(93u8, 194u8, 255u8, 1.0),
+        pearl_core: ui.Color.srgb(250u8, 254u8, 255u8, 1.0),
+        agent_base: ui.Color.srgb(156u8, 218u8, 255u8, 1.0),
+        agent_core: ui.Color.srgb(238u8, 250u8, 255u8, 1.0),
         coral_base: ui.Color.srgb(255u8, 97u8, 79u8, 1.0),
         coral_core: ui.Color.srgb(255u8, 168u8, 153u8, 1.0),
 
@@ -250,7 +250,7 @@ pub fn Palette.dark() -> Palette {
         ember_base: ui.Color.srgb(238u8, 148u8, 90u8, 1.0),
         ember_core: ui.Color.srgb(255u8, 244u8, 230u8, 1.0),
         ember_glow: ui.Color.srgb(242u8, 142u8, 82u8, 0.55),
-        agent_glow: ui.Color.srgb(148u8, 184u8, 238u8, 0.45),
+        agent_glow: ui.Color.srgb(94u8, 179u8, 255u8, 0.45),
         coral_glow: ui.Color.srgb(255u8, 94u8, 78u8, 0.52),
 
         silk_counter: ui.Color.srgb(196u8, 186u8, 168u8, 0.72),

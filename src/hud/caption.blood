@@ -306,7 +306,7 @@ priv fn draw_live_word_loop(
     let rect_y = toast_r.y + (toast_r.h - rect_h) * 0.5
     let _ = phase
     let text_alpha_scale = cap_a
-    let settled_ink = color_with_alpha(pal.label_primary, 0.62)
+    let settled_ink = ui.Color.srgb(193u8, 230u8, 255u8, 0.96)
     let active_ink = pal.pearl_core
     let vis_left = toast_r.x - 4.0
     let vis_right = toast_r.x + toast_r.w + 4.0

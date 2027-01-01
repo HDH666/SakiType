@@ -53,3 +53,12 @@ test "音频点阵在录音和等待阶段绘制像素且不输出文字" {
         assert fb.quads.len() > 20 && bytes.len() == 0
     }
 }
+
+test "蓝白浮窗保持白色高光和独立的错误色" {
+    let pal = Palette.dark()
+    assert LiveWordsRim.default() == LiveWordsRim.Pearl
+    assert pal.pill_fill.b > pal.pill_fill.g && pal.pill_fill.g > pal.pill_fill.r
+    assert pal.pearl_base.b > pal.pearl_base.g && pal.pearl_base.g > pal.pearl_base.r
+    assert pal.pearl_core.r > 0.9 && pal.pearl_core.b > 0.9
+    assert pal.agent_base.b > pal.agent_base.r && pal.coral_base.r > pal.coral_base.b
+}

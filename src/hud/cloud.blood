@@ -206,7 +206,7 @@ priv fn paint_words(
     let slot_rc = host_glass(uni, pill_a)
     if slot_rc == 0u64 {
         fb.quads.push(ui.engine.quad(uni, full, ui.engine.QUAD_RECT, ui.engine.QUAD_SQUIRCLE, uni.h * 0.5, 0.0,
-            color_with_alpha(pal.pill_fill, 0.84), ui.Color.clear(), 8.0, 2.5, 0.34, pill_a))
+            pal.pill_fill, ui.Color.clear(), 8.0, 2.5, 0.34, pill_a))
     }
     if shader_ready {
         let rim = glass_material_orb(uni, full, LiveWordsRim.default().material(), body, onset, ang, wo.dock_t, 1.0, pill_a, pal)

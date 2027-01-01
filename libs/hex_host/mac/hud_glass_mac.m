@@ -82,7 +82,7 @@ static uint64_t updateGlass(float x, float y, float w, float h, float alpha) {
         rim.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         rim.wantsLayer = YES;
         hg_set(glass, @"style", @1);
-        hg_set(glass, @"tintColor", hg_rgba(0x0A0A10, 0.44));
+        hg_set(glass, @"tintColor", hg_rgba(0x103467, 0.78));
         hg_set(glass, @"contentView", rim);
         if (!rim.superview) return 0;
         rim.layer.cornerCurve = kCACornerCurveContinuous;

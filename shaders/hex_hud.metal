@@ -151,6 +151,7 @@ static inline float4 liquid_glass_rim(float2 p, float2 half_sz, float signed_dep
     tint = mix(tint, warm, g.chroma * smoothstep(0.0, 0.8, key));
     tint = mix(tint, cool, g.chroma * smoothstep(0.0, 0.5, bounce));
 
+    if (mat == 5) tint = mix(float3(.14, .51, 1.), float3(.84, .96, 1.), saturate(key));
     float3 rgb = line3 * tint * (g.line * lit) * vlum;
     rgb += tint * (g.glow * glow * glow_dir) * (1.0 + 0.45 * v);
 
@@ -375,6 +376,10 @@ static inline float4 orb_wrap_optics(float2 p, float2 half_sz, float depth, floa
                            : (is_cool ? float3(0.95, 0.985, 1.00) : float3(1.00, 0.996, 0.99));
     float3 ice   = is_warm ? float3(0.42, 0.90, 0.94)
                            : (is_cool ? float3(0.54, 0.82, 1.00) : float3(0.78, 0.90, 1.00));
+    if (mat == 27) {
+        pearl = float3(.80, .96, 1.);
+        ice = float3(.07, .42, 1.);
+    }
     float3 emission = pearl * hot + ice * cool;
     if (mat >= 46) {
         // The red studies light the orb too. Keep any extra bounce inside
@@ -648,8 +653,8 @@ fragment float4 glyph_fs(
             float3 lit_rgb = col.rgb;
             if (lens_mode == 5 && ur > 0.001f) {
                 float3 rim_tint = ny < 0.0f
-                    ? mix(float3(0.68f, 0.94f, 1.00f), float3(1.00f, 0.76f, 0.66f), saturate(-ny * 1.3f))
-                    : mix(float3(0.68f, 0.94f, 1.00f), float3(0.80f, 0.72f, 1.00f), saturate(ny * 1.3f));
+                    ? mix(float3(0.68f, 0.94f, 1.00f), float3(0.98f, 1.00f, 1.00f), saturate(-ny * 1.3f))
+                    : mix(float3(0.68f, 0.94f, 1.00f), float3(0.29f, 0.67f, 1.00f), saturate(ny * 1.3f));
                 lit_rgb = mix(lit_rgb, rim_tint, 0.48f * ur * ur);
             }
             return float4(lit_rgb * brgb * left_dim, col.a * ba) * (edge_fade * coverage_scale);

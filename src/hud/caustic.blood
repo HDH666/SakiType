@@ -31,7 +31,7 @@ pub enum LiveWordsRim {
 
 @budget(max_heap_allocs: 0)
 pub fn LiveWordsRim.default() -> LiveWordsRim {
-    LiveWordsRim.Sanguine
+    LiveWordsRim.Pearl
 }
 
 @budget(max_heap_allocs: 0)
