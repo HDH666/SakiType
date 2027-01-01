@@ -2,9 +2,28 @@
 #import "../libs/hex_host/mac/desktop.m"
 #include <assert.h>
 
+// macOS may put a second gray tile behind translucent small icons.
+static void checkApplicationIcon(void) {
+    NSImage *appIcon=[[NSImage alloc] initWithContentsOfFile:@"resources/SakiType.icns"];
+    NSUInteger sizes=0;
+    for (NSImageRep *rep in appIcon.representations) {
+        NSInteger n=rep.pixelsWide;
+        if (n>128) continue;
+        assert([rep isKindOfClass:NSBitmapImageRep.class]);
+        NSBitmapImageRep *bitmap=(NSBitmapImageRep *)rep;
+        NSInteger start=n<=32 ? 0 : n/8;
+        for (NSInteger x=start;x<n-start;x++) {
+            assert([bitmap colorAtX:x y:n/2].alphaComponent==1);
+        }
+        sizes|=(NSUInteger)n;
+    }
+    assert(sizes==(16|32|64|128));
+}
+
 int main(void) {
     @autoreleasepool {
         [NSApplication sharedApplication];
+        checkApplicationIcon();
         NSButton *button=[NSButton new];
         button.image=dictationIcon();
         NSImage *icon=button.image;
