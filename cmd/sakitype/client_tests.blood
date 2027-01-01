@@ -2,7 +2,7 @@ namespace sakitype
 
 test "原生编码器分帧且只在结束时补零" {
     provide { host.CloudIO } {
-        let c = Client { encoder: host.CloudIO.encoder() }
+        let c = cloud_asr.Client { encoder: host.CloudIO.encoder() }
         let pcm: [f32; 321] = [0.1;321]
         c.encode(pcm)?
         assert c.cursor == 320 && c.total > 18
@@ -38,9 +38,9 @@ test "沿用旧客户端 AES-128 兼容向量" {
         input.push(0)
         input.push(255)
         let key = "0123456789ABCDEF"
-        let out = crypt(1,key,input.view_of())?
+        let out = cloud_asr.crypt(1,key,input.view_of())?
         assert std.enc.hex_str(out.view_of()) == "7b8789eb5393c771e931c4aef1fd95f9a72f0e40aa96103d339efde7586cda44"
-        assert crypt(0,key,out.view_of())? == input
+        assert cloud_asr.crypt(0,key,out.view_of())? == input
     }
 }
 
@@ -51,9 +51,9 @@ test "沿用旧客户端 AES-192 兼容向量" {
         input.push(0)
         input.push(255)
         let key = "0123456789ABCDEFGHIJKLMN"
-        let out = crypt(1,key,input.view_of())?
+        let out = cloud_asr.crypt(1,key,input.view_of())?
         assert std.enc.hex_str(out.view_of()) == "eb218fe4805dee0f7c2200ef59d46c9d4ba747a08a12bf72480e40d42ff6b94d"
-        assert crypt(0,key,out.view_of())? == input
+        assert cloud_asr.crypt(0,key,out.view_of())? == input
     }
 }
 
@@ -64,9 +64,9 @@ test "沿用旧客户端 AES-256 兼容向量" {
         input.push(0)
         input.push(255)
         let key = "0123456789ABCDEFGHIJKLMNOPQRSTUV"
-        let out = crypt(1,key,input.view_of())?
+        let out = cloud_asr.crypt(1,key,input.view_of())?
         assert std.enc.hex_str(out.view_of()) == "8b63217f09d221879aa82b4d7554d8d47c1274a412898950b08ac4459e42a32a"
-        assert crypt(0,key,out.view_of())? == input
+        assert cloud_asr.crypt(0,key,out.view_of())? == input
     }
 }
 
@@ -94,7 +94,7 @@ priv fn incoming(task: u64, body: [u8], error: str, zip: bool) -> Vec<u8> {
     w.finish()
 }
 
-priv fn prove(mut c: Client, now: u64) -> str needs { host.CloudIO } fails { cloud_asr.Bad, proto.Error } {
+priv fn prove(mut c: cloud_asr.Client, now: u64) -> str needs { host.CloudIO } fails { cloud_asr.Bad, proto.Error } {
     let clock = proto.Writer.new()
     clock.uint64(1,123456)
     c.receive(incoming(c.next_task,clock.view_of(),"",false).view_of(),now)?
@@ -102,7 +102,7 @@ priv fn prove(mut c: Client, now: u64) -> str needs { host.CloudIO } fails { clo
     let http = cloud_asr.field(outer.view_of(),5)?
     if cloud_asr.string_field(http.view_of(),3)? != "/oauth_pubkey_v2" { fail cloud_asr.Bad {} }
     let enc = cloud_asr.field(http.view_of(),6)?
-    let body = crypt(0,c.cfg.bootstrap,enc.view_of())?
+    let body = cloud_asr.crypt(0,c.cfg.bootstrap,enc.view_of())?
     let peer = std.enc.hex_decode_vec(cloud_asr.string_field(body.view_of(),1)?) catch { _ => fail cloud_asr.Bad {} }
     let point: [u8;33] = [0;33]
     let shared: [u8;16] = [0;16]
@@ -113,20 +113,20 @@ priv fn prove(mut c: Client, now: u64) -> str needs { host.CloudIO } fails { clo
     let w = proto.Writer.new()
     w.string(2,std.enc.hex_str_in(point,.Upper))
     if c.cfg.uin == 0 { w.string(4,"synthetic-token") }
-    let out = crypt(1,c.cfg.bootstrap,w.view_of())?
+    let out = cloud_asr.crypt(1,c.cfg.bootstrap,w.view_of())?
     c.receive(incoming(2147483646,out.view_of(),"",false).view_of(),now+1)?
     std.enc.hex_str_in(shared,.Upper)
 }
 
 test "模拟注册需要第二次握手才能保存" {
     provide { host.CloudIO } {
-        let c = Client { cfg: cloud_asr.fresh(b"123456789012345")?, setup: 20 }
+        let c = cloud_asr.Client { cfg: cloud_asr.fresh(b"123456789012345")?, setup: 20 }
         c.send(cloud_asr.Request { mode: .Time },0)?
         let key = prove(mut c,10)?
         assert c.key == key && !c.s.closed
         let w = proto.Writer.new()
         w.uint64(2,123456789)
-        let enc = crypt(1,key,w.view_of())?
+        let enc = cloud_asr.crypt(1,key,w.view_of())?
         c.receive(incoming(2147483645,enc.view_of(),"",false).view_of(),20)?
         assert !c.s.closed && c.cfg.uin == 123456789 && c.token == ""
         let second = prove(mut c,30)?
@@ -138,7 +138,7 @@ test "模拟注册需要第二次握手才能保存" {
 
 test "音频早于握手，刷新后按原文重发，压缩回复只交付一次" {
     provide { host.CloudIO } {
-        let c = Client { cfg: cloud_asr.fresh(b"abcdefghijklmno")?, encoder: host.CloudIO.encoder() }
+        let c = cloud_asr.Client { cfg: cloud_asr.fresh(b"abcdefghijklmno")?, encoder: host.CloudIO.encoder() }
         c.cfg.uin = 123
         c.s.id = "abc"
         let audio: [f32;2049] = [0.25;2049]
@@ -154,7 +154,7 @@ test "音频早于握手，刷新后按原文重发，压缩回复只交付一�
         let first = c.outbound.pop()?
         let http = cloud_asr.field(first.view_of(),5)?
         let encrypted = cloud_asr.field(http.view_of(),6)?
-        let zipped = crypt(0,key,encrypted.view_of())?
+        let zipped = cloud_asr.crypt(0,key,encrypted.view_of())?
         let plain = snappy.decompress(zipped.view_of(),cloud_asr.LIMIT)?
         let speech = cloud_asr.field(plain.view_of(),1)?
         assert cloud_asr.integer(speech.view_of(),6)? == 1
@@ -171,7 +171,7 @@ test "音频早于握手，刷新后按原文重发，压缩回复只交付一�
         let outer = proto.Writer.new()
         outer.message(1,w.view_of())
         let zip = snappy.compress(outer.view_of())?
-        let final = crypt(1,next,zip.view_of())?
+        let final = cloud_asr.crypt(1,next,zip.view_of())?
         c.receive(incoming(c.next_task,final.view_of(),"",true).view_of(),50)?
         assert c.s.status == 3 && c.s.text == "测试完成" && c.s.pending.len() == 0
         c.close()
@@ -186,7 +186,7 @@ test "时间、握手、注册、识别四种完整请求逐字节对齐旧客�
             uin: 42, device: "device", model: "model", name: "name", version: "1.0",
             system: "OS", sign: "sign", bootstrap: "0123456789ABCDEF", os: 1, package_type: 2, scene: 3
         }
-        let encrypted = crypt(1,cfg.bootstrap,b"sample")?
+        let encrypted = cloud_asr.crypt(1,cfg.bootstrap,b"sample")?
         let modes: [cloud_asr.Mode;4] = [.Time,.Exchange,.Register,.Speech]
         let hashes = [
             "89737bd66b9e396fa4ba821a5eb20194b6f9096ea4b437eec3037bd4918f4302",
@@ -205,7 +205,7 @@ test "时间、握手、注册、识别四种完整请求逐字节对齐旧客�
 
 test "注册的业务拒绝与连接错误区分" {
     provide { host.CloudIO } {
-        let c = Client { setup: 20 }
+        let c = cloud_asr.Client { setup: 20 }
         c.s.add(cloud_asr.Request { task: 101, mode: .Register })?
         c.receive(incoming(101,b"","-4",false).view_of(),0)?
         assert c.s.closed && c.s.status == 5
@@ -215,7 +215,7 @@ test "注册的业务拒绝与连接错误区分" {
 
 test "注册不能接受空账号" {
     provide { host.CloudIO } {
-        let c = Client { setup: 20 }
+        let c = cloud_asr.Client { setup: 20 }
         let ok = try { c.process(.Register,b"",0)?; true } catch { _ => false }
         assert !ok && !c.ready && c.s.status != 3
         c.close()
@@ -224,7 +224,7 @@ test "注册不能接受空账号" {
 
 test "注册二次验证被拒绝保留失败状态" {
     provide { host.CloudIO } {
-        let c = Client { setup: 20 }
+        let c = cloud_asr.Client { setup: 20 }
         c.cfg.uin = 1
         let rejected: [u8;2] = [40,1]
         c.process(.Exchange,rejected,10)?
@@ -235,7 +235,7 @@ test "注册二次验证被拒绝保留失败状态" {
 
 test "等待连接超时与最终识别超时均可回收" {
     provide { host.CloudIO } {
-        let c = Client { wait_until: 100 }
+        let c = cloud_asr.Client { wait_until: 100 }
         c.tick([],100)?
         assert c.s.status == 6
         c.close()
@@ -249,7 +249,7 @@ test "等待连接超时与最终识别超时均可回收" {
 
 test "取消会释放编码器和临时密钥，清空待发内容" {
     provide { host.CloudIO } {
-        let c = Client { cfg: cloud_asr.fresh(b"abcdefghijklmno")?, encoder: host.CloudIO.encoder() }
+        let c = cloud_asr.Client { cfg: cloud_asr.fresh(b"abcdefghijklmno")?, encoder: host.CloudIO.encoder() }
         c.start_exchange(1)?
         assert c.outbound.len() == 1 && c.exchange != 0
         c.close()
@@ -259,7 +259,7 @@ test "取消会释放编码器和临时密钥，清空待发内容" {
 
 test "未录到声音不能提交" {
     provide { host.CloudIO } {
-        let c = Client { ready: true, finished: true }
+        let c = cloud_asr.Client { ready: true, finished: true }
         let ok = try { c.upload(0,10)?; true } catch { _ => false }
         assert !ok && c.outbound.len() == 0
     }
@@ -267,7 +267,7 @@ test "未录到声音不能提交" {
 
 test "识别文本含零字节时不提交截断结果" {
     provide { host.CloudIO } {
-        let c = Client {}
+        let c = cloud_asr.Client {}
         let bytes: [u8;3] = [65,0,66]
         c.s.text = std.text.from_utf8_slice(bytes)?
         c.s.stop(3)

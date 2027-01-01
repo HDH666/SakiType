@@ -17,7 +17,7 @@ bash scripts/native.sh
 BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 test libs/cloud_asr/*_tests.blood cmd/sakitype/*_tests.blood
 ```
 
-协议、配置和状态机测试在 libs/cloud_asr。通过真实静态库处理合成音频和模拟握手的用例在 cmd/sakitype。详见 [迁移与回退](BLOOD.md)。
+协议、配置和状态机测试在 libs/cloud_asr。通过真实静态库处理合成音频和模拟握手的用例在 cmd/sakitype/client_tests.blood。详见 [迁移与回退](BLOOD.md)。
 
 ## 开发环境
 

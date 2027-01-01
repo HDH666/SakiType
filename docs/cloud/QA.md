@@ -220,3 +220,5 @@ HC-19 本地构建 28。75 项 Blood 测试通过（16 项执行，59 项缓存�
 HC-23 构建 32 将系统权限与音量滑块分组。原生回归覆盖已授权、未授权、部分授权及输入监控入口，三种语言离屏布局检查通过。78 项 Blood 测试通过（42 项执行，36 项缓存），签名、DMG 和摘要校验通过。覆盖安装后两项授权与监听正常。未改变实际系统授权，未实测新授权与云端听写。
 
 HC-24 R1　统一应用入口、库、原生符号和浮窗资源命名。bash scripts/test.sh 原生检查、构建签名与离线检查通过。Blood ok listed=0 picked=78 executed=42 passed=78 failed=0 skipped=0 refused=0 cached=36。未实测真实听写。
+
+HC-24 R2　将识别客户端和网络接口迁入独立模块。bash scripts/test.sh 原生检查、构建签名与离线检查通过。Blood ok listed=0 picked=78 executed=41 passed=78 failed=0 skipped=0 refused=0 cached=37。未实测真实听写。

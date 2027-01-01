@@ -1,14 +1,14 @@
-namespace sakitype
+namespace cloud_asr
 
 /// One owner on the event loop. Foundation callbacks only touch their own socket.
-struct Client {
+pub struct Client {
     socket: u64 = 0
     outbound: Vec<Vec<u8>> = []
     encoder: u64 = 0
     exchange: u64 = 0
     setup: u64 = 0
-    cfg: cloud_asr.Config = cloud_asr.Config {}
-    s: cloud_asr.Session = cloud_asr.Session {}
+    cfg: Config = Config {}
+    s: Session = Session {}
     next_task: u64 = 0
     stamp: u64 = 0
     stamp_at: u64 = 0
@@ -24,88 +24,75 @@ struct Client {
     sequence: u64 = 0
 }
 
-fn Client.close(mut c: Client) needs { host.CloudIO } {
+pub fn Client.close(mut c: Client) needs { host.CloudIO } {
     host.CloudIO.close(c.socket)
     host.CloudIO.encoder_free(c.encoder)
     host.CloudIO.ec_free(c.exchange)
     c = Client {}
 }
 
-fn read_config() -> cloud_asr.Config needs { host.Desktop } fails { cloud_asr.Bad } {
-    let data = Vec.filled<u8>(1048576,0)
-    let n = host.Desktop.config(mut data.slice_mut(0,1048576))
-    cloud_asr.parse(data[0..n])?
-}
-
-priv fn random_id() -> u64 needs { host.CloudIO } fails { cloud_asr.Bad } {
+priv fn random_id() -> u64 needs { host.CloudIO } fails { Bad } {
     let bytes: [u8;8] = [0;8]
-    if host.CloudIO.random(mut bytes) == 0 { fail cloud_asr.Bad {} }
+    if host.CloudIO.random(mut bytes) == 0 { fail Bad {} }
     let value: u64 = 0
     for b in bytes { value = (value << 8) | b.to_u64() }
     value
 }
 
-fn Client.begin(mut c: Client, setup: u64, flags: u64, now: u64)
-        needs { host.CloudIO, host.Desktop } fails { cloud_asr.Bad } {
+pub fn Client.begin(mut c: Client, setup: u64, flags: u64, now: u64)
+        needs { host.CloudIO } fails { Bad } {
     c.setup = setup
-    if setup == 20 {
-        let seed: [u8;15] = [0;15]
-        if host.CloudIO.random(mut seed) == 0 { fail cloud_asr.Bad {} }
-        c.cfg = cloud_asr.fresh(seed)?
-    } else {
-        c.cfg = read_config()?
-    }
     c.s.flags = flags
     c.next_task = 1000000 + random_id()? % 1000000
     if setup == 0 {
         c.encoder = host.CloudIO.encoder()
-        if c.encoder == 0 { fail cloud_asr.Bad {} }
-        c.s.id = cloud_asr.decimal(c.cfg.uin % 1000000)
+        if c.encoder == 0 { fail Bad {} }
+        c.s.id = decimal(c.cfg.uin % 1000000)
         c.s.id.push_u64(host.CloudIO.epoch() & 0xffffffff)
         c.s.id.push_u64(random_id()?)
     }
     let url = "wss://"
-    url.push(cloud_asr.SERVICE_HOST)
+    url.push(SERVICE_HOST)
     url.push(c.cfg.path)
     c.socket = host.CloudIO.open(url,b"wxws_pb")
-    if c.socket == 0 { fail cloud_asr.Bad {} }
+    if c.socket == 0 { fail Bad {} }
     c.wait_until = now + 10000
 }
 
-fn crypt(enc: u64, key: str, input: [u8]) -> Vec<u8> needs { host.CloudIO } fails { cloud_asr.Bad } {
+pub fn crypt(enc: u64, key: str, input: [u8]) -> Vec<u8> needs { host.CloudIO } fails { Bad } {
     let cap = input.len + 16
     let out = Vec.filled<u8>(cap,0)
     let n = host.CloudIO.aes(enc,key,input,mut out.slice_mut(0,cap))
-    if n == 0 || n > cap+1 { fail cloud_asr.Bad {} }
+    if n == 0 || n > cap+1 { fail Bad {} }
     out.truncate(n-1)
     out
 }
 
-fn Client.packet(c: Client, req: cloud_asr.Request, now: u64) -> Vec<u8>
-        needs { host.CloudIO } fails { cloud_asr.Bad } {
+fn Client.packet(c: Client, req: Request, now: u64) -> Vec<u8>
+        needs { host.CloudIO } fails { Bad } {
     let zip = req.mode is .Speech && req.body.len() >= 301
     let body = if zip {
-        snappy.compress(req.body.view_of()) catch { _ => fail cloud_asr.Bad {} }
+        snappy.compress(req.body.view_of()) catch { _ => fail Bad {} }
     } else { req.body.clone() }
     let suffix: str = ""
     if req.mode is .Exchange {
         body = crypt(1,c.cfg.bootstrap,body.view_of())?
     } else if !(req.mode is .Time) {
-        if std.text.len(c.key) != 32 { fail cloud_asr.Bad {} }
+        if std.text.len(c.key) != 32 { fail Bad {} }
         body = crypt(1,c.key,body.view_of())?
         let bytes: [u8] = c.key
-        suffix.push_utf8(bytes[28..32]) catch { _ => fail cloud_asr.Bad {} }
+        suffix.push_utf8(bytes[28..32]) catch { _ => fail Bad {} }
     }
     let salt: [u8;16] = [0;16]
-    if host.CloudIO.random(mut salt) == 0 { fail cloud_asr.Bad {} }
+    if host.CloudIO.random(mut salt) == 0 { fail Bad {} }
     let trace: str = ""
     for b in salt { trace.push_byte(97 + b % 26) }
     let stamp = if c.stamp == 0 { host.CloudIO.epoch() } else { c.stamp + (now - c.stamp_at) }
-    cloud_asr.envelope(c.cfg,req.mode,req.task,stamp,trace,suffix,c.token,body.view_of(),zip)
+    envelope(c.cfg,req.mode,req.task,stamp,trace,suffix,c.token,body.view_of(),zip)
 }
 
-fn Client.send(mut c: Client, move req: cloud_asr.Request, now: u64)
-        needs { host.CloudIO } fails { cloud_asr.Bad } {
+pub fn Client.send(mut c: Client, move req: Request, now: u64)
+        needs { host.CloudIO } fails { Bad } {
     c.next_task += 1
     req.task = match req.mode {
         .Exchange => 2147483646, .Register => 2147483645, _ => c.next_task,
@@ -116,17 +103,17 @@ fn Client.send(mut c: Client, move req: cloud_asr.Request, now: u64)
     c.outbound.push(move packet)
 }
 
-fn Client.start_exchange(mut c: Client, now: u64) needs { host.CloudIO } fails { cloud_asr.Bad } {
+pub fn Client.start_exchange(mut c: Client, now: u64) needs { host.CloudIO } fails { Bad } {
     let b: [u8;33] = [0;33]
     c.exchange = host.CloudIO.ec_new(mut b)
-    if c.exchange == 0 { fail cloud_asr.Bad {} }
-    let body = cloud_asr.hello(c.cfg,std.enc.hex_str_in(b,.Upper))
-    c.send(cloud_asr.Request { mode: .Exchange, body },now)?
+    if c.exchange == 0 { fail Bad {} }
+    let body = hello(c.cfg,std.enc.hex_str_in(b,.Upper))
+    c.send(Request { mode: .Exchange, body },now)?
 }
 
-priv fn uuid() -> str needs { host.CloudIO } fails { cloud_asr.Bad } {
+priv fn uuid() -> str needs { host.CloudIO } fails { Bad } {
     let b: [u8;16] = [0;16]
-    if host.CloudIO.random(mut b) == 0 { fail cloud_asr.Bad {} }
+    if host.CloudIO.random(mut b) == 0 { fail Bad {} }
     b[6] = (b[6] & 15) | 64
     b[8] = (b[8] & 63) | 128
     let s: str = ""
@@ -137,59 +124,59 @@ priv fn uuid() -> str needs { host.CloudIO } fails { cloud_asr.Bad } {
     s
 }
 
-fn Client.established(mut c: Client, now: u64) needs { host.CloudIO } fails { cloud_asr.Bad } {
+fn Client.established(mut c: Client, now: u64) needs { host.CloudIO } fails { Bad } {
     c.wait_until = 0
     if c.setup != 0 { c.s.stop(3); return }
     c.ready = true
     c.s.upload_at = now + c.s.interval
     while c.s.retry.len() > 0 {
-        let req = c.s.retry.remove(0) catch { _ => fail cloud_asr.Bad {} }
+        let req = c.s.retry.remove(0) catch { _ => fail Bad {} }
         req.retried = true
         c.send(move req,now)?
     }
 }
 
-fn Client.process(mut c: Client, mode: cloud_asr.Mode, data: [u8], now: u64)
-        needs { host.CloudIO } fails { cloud_asr.Bad, proto.Error } {
+pub fn Client.process(mut c: Client, mode: Mode, data: [u8], now: u64)
+        needs { host.CloudIO } fails { Bad, proto.Error } {
     if mode is .Speech { c.s.accept(data,now)?; return }
     if mode is .Time {
-        c.stamp = cloud_asr.integer(data,1)?
-        if c.stamp == 0 || c.stamp > 0x7fffffffffffffff { fail cloud_asr.Bad {} }
+        c.stamp = integer(data,1)?
+        if c.stamp == 0 || c.stamp > 0x7fffffffffffffff { fail Bad {} }
         c.stamp_at = now
         if c.key == "" { c.start_exchange(now)? } else { c.established(now)? }
         return
     }
-    if cloud_asr.integer(data,1)? != 0 { c.s.stop(5); return }
+    if integer(data,1)? != 0 { c.s.stop(5); return }
     if mode is .Register {
-        c.cfg.uin = cloud_asr.integer(data,2)?
-        if c.cfg.uin == 0 { fail cloud_asr.Bad {} }
+        c.cfg.uin = integer(data,2)?
+        if c.cfg.uin == 0 { fail Bad {} }
         c.token = ""
         c.key = ""
-        c.send(cloud_asr.Request { mode: .Time },now)?
+        c.send(Request { mode: .Time },now)?
         return
     }
-    if cloud_asr.integer(data,5)? != 0 { c.s.stop(5); return }
-    let peer = cloud_asr.string_field(data,2)?
-    if std.text.len(peer) != 66 { fail cloud_asr.Bad {} }
-    let point = std.enc.hex_decode_vec(peer) catch { _ => fail cloud_asr.Bad {} }
+    if integer(data,5)? != 0 { c.s.stop(5); return }
+    let peer = string_field(data,2)?
+    if std.text.len(peer) != 66 { fail Bad {} }
+    let point = std.enc.hex_decode_vec(peer) catch { _ => fail Bad {} }
     let shared: [u8;16] = [0;16]
-    if host.CloudIO.ec_shared(c.exchange,point.view_of(),mut shared) == 0 { fail cloud_asr.Bad {} }
+    if host.CloudIO.ec_shared(c.exchange,point.view_of(),mut shared) == 0 { fail Bad {} }
     host.CloudIO.ec_free(c.exchange)
     c.exchange = 0
     c.key = std.enc.hex_str_in(shared,.Upper)
     if c.cfg.uin == 0 {
-        c.token = cloud_asr.string_field(data,4)?
+        c.token = string_field(data,4)?
         let b: [u8] = c.token
-        if b.len == 0 || b.len > 16384 { fail cloud_asr.Bad {} }
-        for x in b { if x < 32 || x > 126 { fail cloud_asr.Bad {} } }
-        let body = cloud_asr.registration(c.cfg,peer,uuid()?)
-        c.send(cloud_asr.Request { mode: .Register, body },now)?
+        if b.len == 0 || b.len > 16384 { fail Bad {} }
+        for x in b { if x < 32 || x > 126 { fail Bad {} } }
+        let body = registration(c.cfg,peer,uuid()?)
+        c.send(Request { mode: .Register, body },now)?
     } else { c.established(now)? }
 }
 
-fn Client.receive(mut c: Client, packet: [u8], now: u64)
-        needs { host.CloudIO } fails { cloud_asr.Bad, proto.Error } {
-    let res = cloud_asr.reply(packet)?
+pub fn Client.receive(mut c: Client, packet: [u8], now: u64)
+        needs { host.CloudIO } fails { Bad, proto.Error } {
+    let res = reply(packet)?
     if c.s.remove(res.task) is .Some(req) {
         if res.error != 0 {
             if req.mode is .Register && res.rejected { c.s.stop(5); return }
@@ -201,7 +188,7 @@ fn Client.receive(mut c: Client, packet: [u8], now: u64)
             let key = if req.mode is .Exchange { c.cfg.bootstrap.clone() } else { c.key.clone() }
             body = crypt(0,key,body.view_of())?
             if res.compressed && req.mode is .Speech {
-                body = snappy.decompress(body.view_of(),cloud_asr.LIMIT) catch { _ => fail cloud_asr.Bad {} }
+                body = snappy.decompress(body.view_of(),LIMIT) catch { _ => fail Bad {} }
             }
         }
         c.process(req.mode,body.view_of(),now)?
@@ -209,13 +196,13 @@ fn Client.receive(mut c: Client, packet: [u8], now: u64)
 }
 
 /// Consume a limited number of 20 ms frames per UI tick, including after retry.
-fn Client.encode(mut c: Client, pcm: [f32]) needs { host.CloudIO } fails { cloud_asr.Bad } {
+pub fn Client.encode(mut c: Client, pcm: [f32]) needs { host.CloudIO } fails { Bad } {
     let packet: [u8;1500] = [0;1500]
     for _ in 0..16 {
         if c.cursor >= pcm.len || (!c.finished && pcm.len-c.cursor < 320) { break }
         let end = if c.cursor+320 < pcm.len { c.cursor+320 } else { pcm.len }
         let n = host.CloudIO.encode(c.encoder,pcm[c.cursor..end],mut packet)
-        if n == 0 || n > 1500 { fail cloud_asr.Bad {} }
+        if n == 0 || n > 1500 { fail Bad {} }
         if c.total == 0 {
             c.encoded.push_bytes(b"#!OPUS_RAW_V1")
             c.encoded.push(2)
@@ -231,8 +218,8 @@ fn Client.encode(mut c: Client, pcm: [f32]) needs { host.CloudIO } fails { cloud
     }
 }
 
-fn Client.tick(mut c: Client, pcm: [f32], now: u64)
-        needs { host.CloudIO } fails { cloud_asr.Bad, proto.Error } {
+pub fn Client.tick(mut c: Client, pcm: [f32], now: u64)
+        needs { host.CloudIO } fails { Bad, proto.Error } {
     if c.s.closed { return }
     if (c.wait_until != 0 && now >= c.wait_until) || (c.s.deadline != 0 && now >= c.s.deadline) {
         c.s.stop(6)
@@ -241,52 +228,52 @@ fn Client.tick(mut c: Client, pcm: [f32], now: u64)
     if c.setup == 0 && c.s.deadline == 0 { c.encode(pcm)? }
     for _ in 0..8 {
         let state = host.CloudIO.state(c.socket)
-        if state == 2 { fail cloud_asr.Bad {} }
+        if state == 2 { fail Bad {} }
         if state == 0 { return }
         if !c.connected {
             c.connected = true
-            c.send(cloud_asr.Request { mode: .Time },now)?
+            c.send(Request { mode: .Time },now)?
         }
         if state == 1 { break }
         let n = state - 2
-        if n > cloud_asr.LIMIT { fail cloud_asr.Bad {} }
+        if n > LIMIT { fail Bad {} }
         let input = Vec.filled<u8>(n,0)
-        if host.CloudIO.read(c.socket,mut input.slice_mut(0,n)) == 0 { fail cloud_asr.Bad {} }
+        if host.CloudIO.read(c.socket,mut input.slice_mut(0,n)) == 0 { fail Bad {} }
         c.receive(input.view_of(),now)?
         if c.s.closed { return }
     }
     c.upload(pcm.len,now)?
 }
 
-fn Client.upload(mut c: Client, samples: u64, now: u64) needs { host.CloudIO } fails { cloud_asr.Bad } {
+pub fn Client.upload(mut c: Client, samples: u64, now: u64) needs { host.CloudIO } fails { Bad } {
     if !c.ready { return }
     if c.s.refresh != 0 {
         if c.s.drained(now)? {
             if c.s.refresh == 5011 { c.key = "" }
             c.s.refresh = 0
             c.ready = false
-            c.send(cloud_asr.Request { mode: .Time },now)?
+            c.send(Request { mode: .Time },now)?
         }
         return
     }
     if c.s.deadline == 0 {
         let end = c.finished && c.cursor == samples
         if !end && (c.encoded.len() == 0 || now < c.s.upload_at) { return }
-        if end && c.total == 0 { fail cloud_asr.Bad {} }
+        if end && c.total == 0 { fail Bad {} }
         c.sequence += 1
-        let body = cloud_asr.speech(c.s.id,c.encoded.view_of(),c.sequence,c.total,end,c.s.flags)
+        let body = speech(c.s.id,c.encoded.view_of(),c.sequence,c.total,end,c.s.flags)
         c.encoded.clear()
         if end { c.s.ending(now) }
         c.s.upload_at = now+c.s.interval
-        c.send(cloud_asr.Request { body },now)?
+        c.send(Request { body },now)?
     } else if c.s.can_poll(now) {
-        let body = cloud_asr.speech(c.s.id,b"",0,c.total,true,c.s.flags)
+        let body = speech(c.s.id,b"",0,c.total,true,c.s.flags)
         c.s.poll_at = now+30
-        c.send(cloud_asr.Request { body, poll: true },now)?
+        c.send(Request { body, poll: true },now)?
     }
 }
 
-fn Client.poll(mut c: Client, pcm: [f32], now: u64, mut text: [u8]) -> u64 needs { host.CloudIO } {
+pub fn Client.poll(mut c: Client, pcm: [f32], now: u64, mut text: [u8]) -> u64 needs { host.CloudIO } {
     c.tick(pcm,now) catch { _ => c.s.stop(4) }
     if !c.s.closed {
         for packet in c.outbound.view_of() { host.CloudIO.send(c.socket,packet.view_of()) }

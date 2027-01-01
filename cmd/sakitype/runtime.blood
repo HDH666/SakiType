@@ -1,0 +1,19 @@
+namespace sakitype
+
+fn read_config() -> cloud_asr.Config needs { host.Desktop } fails { cloud_asr.Bad } {
+    let data = Vec.filled<u8>(1048576,0)
+    let n = host.Desktop.config(mut data.slice_mut(0,1048576))
+    cloud_asr.parse(data[0..n])?
+}
+
+fn begin_client(mut c: cloud_asr.Client, setup: u64, flags: u64, now: u64)
+        needs { host.CloudIO, host.Desktop } fails { cloud_asr.Bad } {
+    if setup == 20 {
+        let seed: [u8;15] = [0;15]
+        if host.CloudIO.random(mut seed) == 0 { fail cloud_asr.Bad {} }
+        c.cfg = cloud_asr.fresh(seed)?
+    } else {
+        c.cfg = read_config()?
+    }
+    c.begin(setup,flags,now)?
+}

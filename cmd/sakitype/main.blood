@@ -3,7 +3,7 @@ namespace sakitype
 priv struct Take {
     media: Media = Media {}
     input: u64 = 0
-    client: Client = Client {}
+    client: cloud_asr.Client = cloud_asr.Client {}
     recording: bool = false
     tail: core.ReleaseTail = core.ReleaseTail.new()
     retry_until: u64 = 0
@@ -106,7 +106,7 @@ priv fn start_take(mut t: Take, retry: bool) needs { host.Desktop, host.CloudIO 
     }
     let start = host.Desktop.start_asr(if retry { 1 } else { 0 })
     if start != 0 {
-        t.client.begin(0,start-1,host.Desktop.now()/1000000) catch { _ => t.client.close() }
+        begin_client(mut t.client,0,start-1,host.Desktop.now()/1000000) catch { _ => t.client.close() }
     }
     if t.client.socket == 0 {
         status(5)
@@ -192,7 +192,7 @@ priv fn loop_app() needs { ui.WindowHost, std.sys.Fs, host.Desktop, host.CloudIO
     let t = Take { sinc: dsp.ClipResampler16k.for_rate(16000), linear: dsp.LinearResampler.new(16000,16000) }
     let valid = try { let _ = read_config()?; 0u64 } catch { _ => 5u64 }
     host.Desktop.configured(0,valid,b"")
-    let setup = Client {}
+    let setup = cloud_asr.Client {}
     let shortcut = core.Shortcut.new()
     let hk: u64 = 0
     let retry_keys_at: u64 = 0
@@ -205,7 +205,7 @@ priv fn loop_app() needs { ui.WindowHost, std.sys.Fs, host.Desktop, host.CloudIO
         let now = host.Desktop.now()/1000000
         t.media.tick(now)
         if action >= 20 && action <= 22 {
-            setup.begin(action,0,now) catch { _ => {
+            begin_client(mut setup,action,0,now) catch { _ => {
                 setup.close()
                 host.Desktop.configured(action,5,b"")
             } }

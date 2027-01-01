@@ -20,11 +20,11 @@ Voice Buddy 是协议参考，SakiType 不会随它发布而更新。上游路�
 
 | 上游文件 | 关注的行为 | 本地对应实现 |
 | --- | --- | --- |
-| `config.rs`、`crypto.rs` | 注册、设备绑定、配置兼容、密钥协商 | [配置](libs/cloud_asr/config.blood)、[客户端](cmd/sakitype/client.blood)、[原生接口](libs/host/mac/voice_io.m) |
-| `network.rs`、`wire.rs` | 端点、报文字段与顺序、压缩、服务错误码 | [协议](libs/cloud_asr/protocol.blood)、[客户端](cmd/sakitype/client.blood) |
-| `codec.rs` | Opus 参数、分帧、尾帧补齐 | [客户端](cmd/sakitype/client.blood)、[原生接口](libs/host/mac/voice_io.m) |
+| `config.rs`、`crypto.rs` | 注册、设备绑定、配置兼容、密钥协商 | [配置](libs/cloud_asr/config.blood)、[客户端](libs/cloud_asr/client.blood)、[原生接口](libs/host/mac/voice_io.m) |
+| `network.rs`、`wire.rs` | 端点、报文字段与顺序、压缩、服务错误码 | [协议](libs/cloud_asr/protocol.blood)、[客户端](libs/cloud_asr/client.blood) |
+| `codec.rs` | Opus 参数、分帧、尾帧补齐 | [客户端](libs/cloud_asr/client.blood)、[原生接口](libs/host/mac/voice_io.m) |
 | `session.rs`、`lib.rs` | 预览、最终结果、润色、取消、超时、重试 | [会话](libs/cloud_asr/session.blood)、[听写入口](cmd/sakitype/main.blood) |
-| `tests.rs` 和测试向量 | 新增异常样例、兼容性断言 | [协议测试](libs/cloud_asr/client_tests.blood)、[客户端测试](cmd/sakitype/client_tests.blood) |
+| `tests.rs` 和测试向量 | 新增异常样例、兼容性断言 | [协议测试](libs/cloud_asr/protocol_tests.blood)、[客户端测试](cmd/sakitype/client_tests.blood) |
 
 ### 尚未采用的差异
 

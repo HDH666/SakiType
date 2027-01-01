@@ -1,0 +1,18 @@
+namespace host
+
+pub extern service CloudIO {
+    fn random(mut out: [u8]) -> u64 = "cloud_random"
+    fn epoch() -> u64 = "cloud_epoch"
+    fn aes(enc: u64, key: [u8], input: [u8], mut out: [u8]) -> u64 = "cloud_aes"
+    fn ec_new(mut out: [u8]) -> u64 = "cloud_ec_new"
+    fn ec_shared(h: u64, peer: [u8], mut out: [u8]) -> u64 = "cloud_ec_shared"
+    fn ec_free(h: u64) = "cloud_ec_free"
+    fn encoder() -> u64 = "cloud_encoder"
+    fn encode(h: u64, pcm: [f32], mut out: [u8]) -> u64 = "cloud_encode"
+    fn encoder_free(h: u64) = "cloud_encoder_free"
+    fn open(url: [u8], protocol_name: [u8]) -> u64 = "cloud_ws_open"
+    fn state(h: u64) -> u64 = "cloud_ws_state"
+    fn read(h: u64, mut out: [u8]) -> u64 = "cloud_ws_read"
+    fn send(h: u64, data: [u8]) = "cloud_ws_send"
+    fn close(h: u64) = "cloud_ws_close"
+}

@@ -12,7 +12,7 @@
 | libs/host/desktop.blood | Desktop 和 CloudIO 外部接口声明 |
 | libs/host/mac | 热键、音频设备、系统授权、本地 JSON、精简设置、历史和剪贴板 |
 | libs/cloud_asr | 无 I/O 的配置、协议、会话和重试 |
-| cmd/sakitype/client.blood | 连接、注册、上传、轮询和释放 |
+| libs/cloud_asr/client.blood | 连接、注册、上传、轮询和释放 |
 | libs/host/mac/voice_io.m | 系统网络、编码器、随机数和密码库适配 |
 | scripts/build.sh | 生成独立应用，标识为 app.sakitype.dictation |
 

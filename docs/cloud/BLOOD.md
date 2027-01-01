@@ -20,7 +20,7 @@
 | `libs/cloud_asr/config.blood` | 严格限制主机、路径和配置大小，支持直接对象和导出的 configuration。新身份在二次握手成功后才保存 |
 | `libs/cloud_asr/protocol.blood` | Protobuf 字段存在性、签名字段顺序、响应头与错误码 |
 | `libs/cloud_asr/session.blood` | 请求匹配、刷新、预览、润色、最终结果和超时 |
-| `cmd/sakitype/client.blood` | 只在此处装配真实服务，接入 16 kHz PCM、编码、压缩、加密、连接和资源回收 |
+| `libs/cloud_asr/client.blood` | 由 cmd/sakitype 装配实际服务，接入 16 kHz PCM、编码、压缩、加密、连接和资源回收 |
 | `libs/host/mac/voice_io.m` | Foundation WebSocket、系统随机源、CommonCrypto、OpenSSL 密钥协商和 AudioToolbox Opus |
 | `libs/host/mac/desktop.m` | 设置页、授权、文件读写、检查结果呈现和粘贴 |
 
