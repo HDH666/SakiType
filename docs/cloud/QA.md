@@ -153,7 +153,7 @@
 
 本地原生检查和 74 项 Blood 测试通过（16 项执行，58 项缓存）。使用错误标签 v0.1.2 调用打包脚本时已拒绝。使用 v0.1.3 生成临时签名副本，DMG 完整性和 SHA-256 校验通过。只读挂载后核对 arm64、应用标识、版本号、构建号、最低系统版本、签名和 Applications 链接。
 
-正式附件由[标签工作流](https://github.com/HDH666/Hex-Cloud/actions/workflows/release.yml)生成。下载后需使用同一发行版的校验文件，不能套用本机或其他构建的摘要。未使用真实凭据或录音，未在全新 Mac 上手动验证升级授权。
+正式附件由[标签工作流](https://github.com/HDH666/SakiType/actions/workflows/release.yml)生成。下载后需使用同一发行版的校验文件，不能套用本机或其他构建的摘要。未使用真实凭据或录音，未在全新 Mac 上手动验证升级授权。
 
 ## HC-18 固定签名升级
 
@@ -161,7 +161,7 @@
 
 初次尝试导入钥匙串后找不到签名身份，补充信任设置的任务在签名阶段停滞，已取消。改用 rcodesign 直接签名。本机反向测试确认主分支打包拒绝其他身份。
 
-[构建 19](https://github.com/HDH666/Hex-Cloud/actions/runs/53061383463) 和 [构建 20](https://github.com/HDH666/Hex-Cloud/actions/runs/53061776605) 连续通过测试、签名与打包。下载并核验两份 DMG 的 SHA-256，挂载后严格验签。CDHash 前缀依次为 98f2acdb、ab24e1ad，指定要求相同，构建 20 满足构建 19 的指定要求。
+[构建 19](https://github.com/HDH666/SakiType/actions/runs/53061383463) 和 [构建 20](https://github.com/HDH666/SakiType/actions/runs/53061776605) 连续通过测试、签名与打包。下载并核验两份 DMG 的 SHA-256，挂载后严格验签。CDHash 前缀依次为 98f2acdb、ab24e1ad，指定要求相同，构建 20 满足构建 19 的指定要求。
 
 在同一台 Mac 的 Applications 目录从本机开发签名切到构建 19，首次需授权麦克风和辅助功能。授权后监听启用。覆盖为构建 20 后首次检查即有麦克风和辅助功能授权，随后自动挂载监听。系统事件列表确认两次监听均已启用。未测试其他机器、浏览器下载隔离提示和真实云端听写。
 

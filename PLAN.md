@@ -2,7 +2,7 @@
 
 [产品范围](docs/cloud/PRD.md) · [架构](docs/cloud/ARCHITECTURE.md) · [开发手册](docs/cloud/DEVELOPMENT.md) · [验收](docs/cloud/QA.md)
 
-基线为 Blood Hex 69d0e77。所有工作在 hex-cloud 分支进行。每个阶段独立提交，使用 git log --oneline blood..HEAD 检查交付历史。
+基线为 Blood Hex 69d0e77。公开仓库为 [HDH666/SakiType](https://github.com/HDH666/SakiType)，主分支为 `main`。早期分支和提交号用于追溯原开发环境。
 
 | 阶段 | 范围 | 退出条件 |
 | --- | --- | --- |
@@ -17,9 +17,9 @@
 
 ## 当前版本
 
-0.1.3（构建 18）采用 Blood 0.0.29 和系统 Opus 编码，设置窗口显示版本号与构建号。HC-17 由 GitHub Actions 从版本标签测试、构建并发布 Apple 芯片版 DMG 和校验文件。见[发布说明](docs/releases/0.1.3.md)和[开发手册](docs/cloud/DEVELOPMENT.md)。
+SakiType 0.1（构建 26）沿用 Hex Cloud 的配置和历史，新增正则后处理、蓝白浮窗和单色菜单栏图标。采用 Blood 0.0.29 和系统 Opus 编码，设置窗口显示版本号与构建号。HC-17 由 GitHub Actions 从版本标签测试、构建并发布 Apple 芯片版 DMG 和校验文件。见[发布说明](docs/releases/0.1.md)和[开发手册](docs/cloud/DEVELOPMENT.md)。
 
-后续优先验证剪贴板备份失败、同一应用内焦点切换与录音期间进入安全输入的行为。配置失效重试及外接麦克风断开也需单独回归。这些问题未在 0.1.3 修复。
+后续优先验证剪贴板备份失败、同一应用内焦点切换与录音期间进入安全输入的行为。配置失效重试及外接麦克风断开也需单独回归。这些场景仍需实机验证。
 
 ## 暂缓事项
 

@@ -55,7 +55,7 @@ BLOOD_TOOLCHAIN=local .toolchain/blood-0.0.29 check
 [构建与发布工作流](../../.github/workflows/release.yml)在 Apple 芯片 macOS 运行器执行。仅推送形如 `v0.1` 或 `v1.2.3` 的发布标签才自动启动 CI，产物在 Actions 保留 7 天。标签必须匹配应用版本。普通提交和拉取请求不运行 CI，需要手动打包时，在 Actions → 构建与发布 → Run workflow 选择 main。手动构建使用固定签名，不需要发布说明，也不会发布 Release。
 
 1. 更新 `resources/Info.plist` 的短版本号和递增构建号，准备 `docs/releases/<版本号>.md`，同步 README、计划和验收记录。
-2. 在本地运行 `bash scripts/test.sh`，通过后将变更推送到 HDH666/Hex-Cloud 的 main。发布前确认标签指向通过测试的公开提交。此开发工作区的公开远端名为 public，origin 指向上游。
+2. 在本地运行 `bash scripts/test.sh`，通过后将变更推送到 HDH666/SakiType 的 main。发布前确认标签指向通过测试的公开提交。此开发工作区的公开远端名为 public，origin 指向上游。
 3. 以 0.1 为例，在确认目标提交后执行 `git tag -a v0.1 public/main -m '发布 SakiType 0.1'`，再执行 `git push public refs/tags/v0.1`。不要重复使用已发布的版本号。
 4. 标签构建会重新执行离线测试，用固定 CI 证书签署测试完成的应用。打包脚本检查架构、标识和版本，生成并校验 DMG。独立的 Ubuntu 发布任务下载该次产物，检查 SHA-256 后创建标题为 SakiType 加版本号的 Release。只授予发布任务 contents: write，不需要上传本地证书、令牌或语音配置。
 5. 核对 Release 附件，下载 DMG 和 SHA256SUMS.txt 后执行 `shasum -a 256 -c SHA256SUMS.txt`。CI 与开发机使用不同证书，切换时可能需要重新授权。日常本地构建仍使用本机原签名配置。
